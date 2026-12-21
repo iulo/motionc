@@ -121,14 +121,19 @@ try {
         const grid = document.createElement("div");
         Object.assign(grid.style, {
           display: "grid",
-          gridTemplateColumns: "repeat(8,320px)",
-          width: "2560px",
+          gridTemplateColumns: "repeat(4,320px)",
+          width: "1280px",
         });
         document.body.replaceChildren(grid);
         const pairs = [];
         for (let i = 0; i <= steps; i++) {
           const a = lab.create(c, true),
             b = lab.create(c, false);
+          // A different raster origin can change edge coverage even with
+          // identical matrices. Keep both players live at the same coordinates.
+          const area = Math.floor(i / 4) + 1 + " / " + ((i % 4) + 1);
+          a.box.style.gridArea = b.box.style.gridArea = area;
+          b.box.style.visibility = "hidden";
           grid.append(a.box, b.box);
           pairs.push([a, b]);
         }
@@ -208,9 +213,17 @@ try {
       { id: c.id, steps, target },
     );
     const image = PNG.sync.read(await page.screenshot({ fullPage: true }));
-    assert.equal(image.width, width * 8);
+    await page.evaluate(() => {
+      document.querySelectorAll(".stage").forEach((box, i) => {
+        box.style.visibility = i % 2 ? "visible" : "hidden";
+      });
+    });
+    const actual = PNG.sync.read(await page.screenshot({ fullPage: true }));
+    assert.equal(image.width, width * 4);
+    assert.equal(actual.width, image.width);
+    assert.equal(actual.height, image.height);
     assert.ok(image.height >= Math.ceil((steps + 1) / 4) * height);
-    const rgbChanged = (a, b) =>
+    const rgbChanged = (image, a, b) =>
       image.data[a] !== image.data[b] ||
       image.data[a + 1] !== image.data[b + 1] ||
       image.data[a + 2] !== image.data[b + 2];
@@ -224,17 +237,16 @@ try {
       for (let y = 0; y < height; y++) {
         let off =
           ((Math.floor(frame / 4) * height + y) * image.width +
-            (frame % 4) * width * 2) *
+            (frame % 4) * width) *
           4;
         for (let x = 0; x < width; x++, off += 4) {
-          const right = off + width * 4;
           const first = (y * image.width + x) * 4;
-          referenceMoved ||= rgbChanged(off, first);
-          runtimeMoved ||= rgbChanged(right, first + width * 4);
+          referenceMoved ||= rgbChanged(image, off, first);
+          runtimeMoved ||= rgbChanged(actual, off, first);
           const delta = Math.max(
-            Math.abs(image.data[off] - image.data[right]),
-            Math.abs(image.data[off + 1] - image.data[right + 1]),
-            Math.abs(image.data[off + 2] - image.data[right + 2]),
+            Math.abs(image.data[off] - actual.data[off]),
+            Math.abs(image.data[off + 1] - actual.data[off + 1]),
+            Math.abs(image.data[off + 2] - actual.data[off + 2]),
           );
           maxRGB = Math.max(maxRGB, delta);
           if (delta) pixels++;
