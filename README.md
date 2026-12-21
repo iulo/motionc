@@ -6,7 +6,7 @@ Compile animation timelines into compact JSON and play them on existing UI
 components. The app keeps its own layout, artwork, events and clock. A small
 TypeScript sampler returns the property values to apply at any time.
 
-**0.1.1 preview** · Node.js 22+ · pnpm 10 · MIT · Offline after installation
+**0.1.2 preview** · Node.js 22+ · pnpm 10 · MIT · Offline after installation
 
 ## Install the CLI
 
@@ -125,7 +125,7 @@ Compare both JSON and gzip sizes. A small input may grow after compression.
 
 Build with `pnpm run build` before importing from a local checkout.
 For a separate app, use `pnpm run pack:all`, then install just
-`dist/packages/motionc-runtime-0.1.1.tgz` in the app. The player has no dependencies.
+`dist/packages/motionc-runtime-0.1.2.tgz` in the app. The player has no dependencies.
 
 ```js
 import { createSampler } from "@motionc/runtime";
