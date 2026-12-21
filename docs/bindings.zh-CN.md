@@ -77,4 +77,4 @@ export function connect(clip, cart) {
 
 源码内的 `examples/bindings/motion.ts` 示范重播、减少动态效果、卸载和样式恢复。`panel.ts` 配合 `panel-targets.json` 演示场景树的事件时钟、角度转弧度和静态缩放叠加。运行 `pnpm test` 检查映射和时钟，运行 `pnpm run test:pixels` 检查 Chrome 交互。
 
-编译期也可从 `@motionc/cli` 导入 `bindUI(source, format, targets)`，获得 `{report, clip}`。匹配冲突时 `clip` 为 null，输入格式错误则抛出异常。编译器只更换绑定名，校验序列化产物后还会还原绑定名并对照原始时间轴。直接对改名前后的文件运行 `verify --exact` 会报告绑定名变化。运行时文件保留源图层 ID 和事件名，分发前请核查。
+编译期也可从 `@motionc/cli` 导入 `bindUI(source, format, targets)`，获得 `{report, clip}`。匹配冲突时 `clip` 为 null，输入格式错误则抛出异常。编译器先核验绑定名替换，再应用精度策略。默认使用 `balanced`。要保留原始数值，命令行加 `--precision exact`，或给 bindUI 传入第四个参数 `{ precision: "exact" }`。直接对改名前后的文件运行 `verify --exact` 会报告绑定名变化。运行时文件保留源图层 ID 和事件名，分发前请核查。

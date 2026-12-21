@@ -8,7 +8,9 @@ rmSync("dist/references/report.json", { force: true });
 const compiled = cases.map((item): CompiledCase => {
   const c: CompiledCase = {
     ...item,
-    runtime: JSON.parse(JSON.stringify(buildRuntime(item.ir))),
+    runtime: JSON.parse(
+      JSON.stringify(buildRuntime(item.ir, { precision: "exact" })),
+    ),
     sizes: [],
   };
   if (!verifyExact(c.ir, expandRuntime(c.runtime)).ok)

@@ -2,7 +2,7 @@ import type { DemoClips } from "./demo.ts";
 import type { Prop } from "@motionc/runtime";
 import type { IR } from "@motionc/compiler";
 import { sample } from "@motionc/compiler/sample";
-import { createSampler } from "@motionc/runtime";
+import { createSampler, clipPrecision } from "@motionc/runtime";
 
 type Reader = ReturnType<typeof createSampler>;
 const clips: DemoClips = JSON.parse(
@@ -204,7 +204,8 @@ const examples: Record<string, [string, string, Prop, number]> = {
   ],
 };
 function select(n: string) {
-  byId("detail").textContent = examples[n][0];
+  byId("detail").textContent =
+    examples[n][0] + " Precision: " + clipPrecision(clips[n].runtime) + ".";
   byId<HTMLAnchorElement>("credit").href =
     "https://github.com/figma/mcp-server-guide/blob/e72fb1f3551281c6e044c1fc6fcdb7e70317ff1e/skills/" +
     examples[n][1];
@@ -252,6 +253,21 @@ byId("verify").onclick = () => {
 byId("measure").onclick = () => {
   play(false);
   const reps = 4000;
+  const prop = examples[name][2];
+  const limit =
+    clipPrecision(clips[name].runtime) === "exact"
+      ? 0
+      : ["x", "y", "rotation"].includes(prop)
+        ? 0.01
+        : 0.0001;
+  // Check each value before timing so errors cannot cancel in a checksum.
+  for (let i = 0; i < reps; i++) {
+    const ms = (i * 1000) / 60;
+    const delta = Math.abs(
+      sample(source, ms)[0].values[prop]! - read(ms)[0].values[prop]!,
+    );
+    if (!(delta <= limit)) throw Error("sample mismatch at " + ms);
+  }
   function time(fn: Reader) {
     let sum = 0;
     const start = performance.now();
@@ -269,7 +285,7 @@ byId("measure").onclick = () => {
       sums.push(sum);
       if (i >= 2) runs[k].push(us);
     }
-    if (sums[0] !== sums[1]) throw Error("sample mismatch");
+    if (!sums.every(Number.isFinite)) throw Error("nonfinite sample sum");
   }
   byId("timing").textContent =
     runs.map((xs) => xs.sort((a, b) => a - b)[3].toFixed(2)).join(" → ") +

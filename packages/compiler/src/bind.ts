@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseIR, props, type Prop } from "./ir.js";
 import { packTimeline, type TimelineInput } from "./pack.js";
-import { buildRuntime, expandRuntime } from "./compile-runtime.js";
+import { buildRuntime, type RuntimeOptions } from "./compile-runtime.js";
 import { verifyExact } from "./verify.js";
 
 const nonblank = z.string().refine((s) => s.trim().length > 0);
@@ -34,7 +34,11 @@ function label(s: string) {
 }
 
 // Build from the original input so labels and tracks always come from the same capture.
-export function bindTimeline(input: TimelineInput, manifest: unknown) {
+export function bindTimeline(
+  input: TimelineInput,
+  manifest: unknown,
+  options?: RuntimeOptions,
+) {
   const targets = targetsSchema.parse(manifest);
   const { tracks, summary } = packTimeline(input);
   const issues: Issue[] = [];
@@ -108,13 +112,13 @@ export function bindTimeline(input: TimelineInput, manifest: unknown) {
     ...tracks,
     layers: tracks.layers.map((l, i) => ({ ...l, binding: layers[i].target })),
   });
-  const clip = buildRuntime(bound);
+
   // Undo the deliberate binding substitution and compare to the source as well.
-  const decoded = expandRuntime(JSON.parse(JSON.stringify(clip)));
   const check = verifyExact(tracks, {
-    ...decoded,
-    layers: decoded.layers.map((l, i) => ({ ...l, binding: layers[i].source })),
+    ...bound,
+    layers: bound.layers.map((l, i) => ({ ...l, binding: layers[i].source })),
   });
   if (!check.ok) throw Error("binding mismatch at " + check.mismatch);
+  const clip = buildRuntime(bound, options);
   return { report: { ok: true, ...report }, clip } as const;
 }

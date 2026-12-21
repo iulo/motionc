@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { pack } from "./pack.js";
-import { buildRuntime, expandRuntime, verifyExact } from "@motionc/compiler";
+import {
+  type RuntimeOptions,
+  buildRuntime,
+  expandRuntime,
+  verifyExact,
+} from "@motionc/compiler";
 
 const id = z.string().min(1);
 const envelope = z.strictObject({
@@ -35,6 +40,7 @@ function unwrap(input: unknown) {
 export function compileCapture(
   input: unknown,
   expected?: { fileKey: string; nodeId: string },
+  options?: RuntimeOptions,
 ) {
   let data = unwrap(input);
   if (
@@ -75,12 +81,12 @@ export function compileCapture(
     throw Error("Capture root does not match the requested node");
   if (expected && native?.fileKey && native.fileKey !== expected.fileKey)
     throw Error("Wrong Figma file");
-  const runtime = buildRuntime(tracks);
+  const runtime = buildRuntime(tracks, options);
   const exact = verifyExact(
     tracks,
     expandRuntime(JSON.parse(JSON.stringify(runtime))),
   );
-  if (!exact.ok) throw Error("Runtime mismatch at " + exact.mismatch);
+
   const report = {
     format,
     rootId,
@@ -92,7 +98,8 @@ export function compileCapture(
     loop: tracks.loop,
     layers: tracks.layers.length,
     uniqueTracks: tracks.tracks.length,
-    timelineExact: true,
+    precision: runtime[9] ? "balanced" : "exact",
+    timelineExact: exact.ok,
     nativeVisual: "untested",
     diagnostics: summary.diagnostics,
   };

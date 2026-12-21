@@ -11,7 +11,7 @@ Identify the independent reference, the candidate and the expected clock before 
 
 Invoke the installed motionc CLI or a built checkout's `node packages/cli/dist/cli.js`. Choose commands for the actual input format.
 
-- IR or compact runtime JSON: `motionc verify ir.json candidate.json --exact` compares the resolved timeline. Import a raw capture first with `motionc import clip/source.json -o ir.json` (include `--format figma-dev` for Dev Mode). Run `motionc verify ir.json candidate.json` for sampled and canonical checks. Check exit status and the report. Exit code 3 means mismatch. Input failures are not verification results.
+- IR or compact runtime JSON: `motionc verify ir.json candidate.json --exact` compares the resolved timeline. Import a raw capture first with `motionc import clip/source.json -o ir.json` (include `--format figma-dev` for Dev Mode). Run `motionc verify ir.json candidate.json` to compare a balanced runtime candidate with the compiler’s rounded timeline. For IR and exact candidates this runs sampled and canonical checks. Check exit status and the report. Exit code 3 means mismatch. Input failures are not verification results.
 - A packed capture: `motionc verify-pack source.json packed-dir --format figma` with the actual format (`figma`, `figma-dev` or `ir`). For a byte archive use `motionc verify-archive source.json archive.motionc.json`.
 - Generated ES modules: load only trusted build outputs in the test harness. Compare bindings, channels, timeline metadata and each key against the original. Read indexed keys using `indexedKey(track, i)` for every index in `track.e`. For positional lists verify the original ordinal mapping. Compare the host interpolation separately.
 

@@ -67,7 +67,9 @@ for (const [name, [duration, expected]] of Object.entries(cases)) {
       Object.fromEntries(channels.map(([p, index]) => [p, ir.tracks[index]])),
       expected,
     );
-    const clip = JSON.parse(JSON.stringify(buildRuntime(ir)));
+    const clip = JSON.parse(
+      JSON.stringify(buildRuntime(ir, { precision: "exact" })),
+    );
     assert.ok(verifyExact(ir, expandRuntime(clip)).ok);
     const play = createSampler(clip);
     for (let i = 240; i >= -1; i--) {

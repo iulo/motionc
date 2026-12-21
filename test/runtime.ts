@@ -70,9 +70,14 @@ const source = parseIR({
 });
 
 test("runtime shares columns independently and keeps every cue, key, alias and channel", () => {
-  const clip = JSON.parse(JSON.stringify(buildRuntime(source)));
+  const clip = JSON.parse(
+    JSON.stringify(buildRuntime(source, { precision: "exact" })),
+  );
   assert.ok(verifyExact(source, expandRuntime(clip)).ok);
-  assert.deepEqual(buildRuntime(expandRuntime(clip)), clip);
+  assert.deepEqual(
+    buildRuntime(expandRuntime(clip), { precision: "exact" }),
+    clip,
+  );
   assert.equal(clip[3].length, 6);
   assert.equal(clip[3][0][0], clip[3][1][0]);
   assert.equal(clip[3][0][2], clip[3][1][2]);
@@ -84,7 +89,9 @@ test("runtime shares columns independently and keeps every cue, key, alias and c
 test("direct samples match IR for negative seeks, wraps, ties, holds, steps and Bézier overshoot", () => {
   for (const loop of [true, false]) {
     const ir = parseIR({ ...source, loop });
-    const clip = JSON.parse(JSON.stringify(buildRuntime(ir)));
+    const clip = JSON.parse(
+      JSON.stringify(buildRuntime(ir, { precision: "exact" })),
+    );
     const runtime = createSampler(clip);
     const independent = createSampler(clip);
     const first = runtime(25);
@@ -136,7 +143,7 @@ test("exact easing survives repeated progress, nearby seeks and many curves", ()
       ],
     ]),
   });
-  const read = createSampler(buildRuntime(ir));
+  const read = createSampler(buildRuntime(ir, { precision: "exact" }));
   for (const t of [
     0, 10, 50, 50, 50.000000001, 70, 50, 89.99999, 90, 100, 10,
   ]) {
@@ -171,7 +178,7 @@ test("Bézier predictions preserve flat slopes, endpoints and adjacent floats", 
       [1, 1, "linear"],
     ]),
   });
-  const read = createSampler(buildRuntime(ir));
+  const read = createSampler(buildRuntime(ir, { precision: "exact" }));
   const times = new Set([0, Number.MIN_VALUE, 1]);
   for (let i = 0; i <= 64; i++) {
     const u = i / 64;
@@ -206,7 +213,7 @@ test("offline verification rejects invalid runtime references and mismatched col
     (x) => x[8]!.push({ name: "past", time: 101 }),
     (x) => Reflect.set(x, x.length, []),
   ] satisfies ((x: import("@motionc/runtime").RuntimeClip) => void)[]) {
-    const clip = structuredClone(buildRuntime(source));
+    const clip = structuredClone(buildRuntime(source, { precision: "exact" }));
     corrupt(clip);
     assert.throws(() => expandRuntime(clip));
   }
@@ -234,7 +241,7 @@ test("CLI builds, analyzes, verifies and inspects a standalone JSON asset", (t) 
   const ir = join(dir, "tracks.json"),
     asset = join(dir, "runtime.json");
   cli("import", "examples/pulse.json", "-o", ir);
-  cli("build", ir, "--target", "runtime", "-o", asset);
+  cli("build", ir, "--target", "runtime", "--precision", "exact", "-o", asset);
   const content = readFileSync(asset);
   assert.equal(JSON.parse(cli("analyze", asset)).rawBytes, content.length);
   assert.equal(JSON.parse(cli("verify", ir, asset, "--exact")).ok, true);
@@ -276,7 +283,9 @@ test("mc stores only present channels for every mask and resolves them by bindin
   ]);
   for (const loop of [true, false]) {
     const ir = parseIR({ ...source, loop, layers, tracks, events: [] });
-    const clip = JSON.parse(JSON.stringify(buildRuntime(ir)));
+    const clip = JSON.parse(
+      JSON.stringify(buildRuntime(ir, { precision: "exact" })),
+    );
     assert.equal(clip.length, 8);
     assert.equal(clip[1], loop ? -100 : 100);
     assert.ok(verifyExact(ir, expandRuntime(clip)).ok);

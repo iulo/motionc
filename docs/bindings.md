@@ -108,7 +108,8 @@ Chrome interaction test.
 
 At build time, `bindUI(source, format, targets)` from `@motionc/cli` returns
 `{report, clip}`. A mapping conflict returns a null clip. Invalid input throws.
-The compiler changes only the binding names, verifies the serialized result,
-then reverses the name substitution to check the original timeline. A direct
+The compiler verifies the binding substitution before applying precision.
+Use `--precision exact` or a fourth argument `{ precision: "exact" }` to preserve
+all original values. The default is [balanced](reference.md#precision). A direct
 `verify --exact` against unbound input will flag renamed bindings. Source IDs
 and event names remain in the asset. Review them before distributing it.

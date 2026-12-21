@@ -1,7 +1,7 @@
 import type { Curve } from "./timing.js";
 import { bisect, cubic, stepProgress, presets, Search } from "./timing.js";
 
-export function prepare(curve: Curve) {
+export function prepare(curve: Curve, balanced = false) {
   if (curve === "linear") return null;
   if (typeof curve !== "string" && curve[0] === "steps") {
     const count = curve[1],
@@ -9,6 +9,23 @@ export function prepare(curve: Curve) {
     return (u: number) => stepProgress(u, count, carry);
   }
   const [x1, y1, x2, y2] = typeof curve === "string" ? presets[curve] : curve;
+  if (balanced)
+    return (u: number) => {
+      if (u === 0 || u === 1) return u;
+      let t = u;
+      for (let i = 0; i < 6; i++) {
+        const q = 1 - t,
+          slope = 3 * (q * q * x1 + 2 * q * t * (x2 - x1) + t * t * (1 - x2));
+        // Keep a margin for floating point error near flat roots.
+        // |x''| <= 12, so the slope stays positive within 1e-7 of t.
+        if (slope < 1e-3) break;
+        const delta = (cubic(t, x1, x2) - u) / slope;
+        if (Math.abs(delta) < 1e-8) return cubic(t, y1, y2);
+        t -= delta;
+        if (!(t >= 0 && t <= 1)) break;
+      }
+      return cubic(bisect(u, x1, x2, 0, 1, 28), y1, y2);
+    };
   const segments: number = Search.Segments;
   const xs = new Float64Array(segments + 1);
   for (let i = 0; i <= segments; i++) xs[i] = cubic(i / segments, x1, x2);

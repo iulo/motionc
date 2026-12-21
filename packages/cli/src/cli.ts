@@ -8,11 +8,14 @@ import { mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { parseArgs } from "node:util";
 import {
+  clipPrecision,
+  type RuntimeClip,
   bindUI,
   pack,
   verifyPack,
   shareTracks,
   verifyExact,
+  verifyBalanced,
   inspectBinding,
   type Format,
   build,
@@ -30,14 +33,14 @@ import {
 const help = `motionc <command> [options] [-o FILE] (default stdout)
 ${skillsHelp}
  capture-script FIGMA_NODE_URL [--loop] [-o NEW.js]
- capture RESULT.json [--url FIGMA_NODE_URL] -o NEW_DIR
+ capture RESULT.json [--precision exact|balanced] [--url FIGMA_NODE_URL] -o NEW_DIR
  compress SOURCE.json [-o NEW.motionc.json] (default SOURCE.motionc.json)
  decompress ARCHIVE.json -o NEW.json
  verify-archive SOURCE.json ARCHIVE.json
  import FILE.css --duration MS [--loop]
  import SNAPSHOT.json
  import MOTION.json --format figma-dev
- bind FILE.json TARGETS.json --format figma|figma-dev|ir [-o NEW.runtime.json] (report on stdout)
+ bind FILE.json TARGETS.json [--precision exact|balanced] --format figma|figma-dev|ir [-o NEW.runtime.json] (report on stdout)
  pack FILE.json --format figma|figma-dev|ir -o NEW_DIR
  verify-pack FILE.json DIR --format figma|figma-dev|ir
  inspect IR.json --binding ID
@@ -45,6 +48,7 @@ ${skillsHelp}
  optimize IR.json --lossless | --trim-holds
  verify SOURCE.json CANDIDATE.json [--exact]
  build IR.json --target json|runtime|module|indexed
+ Runtime JSON only: [--precision exact|balanced] (default balanced)
 Exit 0 success, 1 input/IO, 2 usage, 3 mismatch`;
 function analyze(ir: IR, encoded: unknown) {
   const bytes = Buffer.from(JSON.stringify(encoded));
@@ -73,24 +77,26 @@ function run() {
       loop: { type: "boolean" },
       binding: { type: "string" },
       format: { type: "string" },
+      precision: { type: "string" },
       target: { type: "string" },
     },
   });
   if (v.help || cmd === "help" || !cmd) return console.log(help);
+  const { precision = "balanced" } = v;
   const css = cmd === "import" && file?.endsWith(".css");
   const commands: Record<string, string[]> = {
     "capture-script": ["loop"],
-    capture: ["url"],
+    capture: ["url", "precision"],
     compress: [],
     decompress: [],
     "verify-archive": [],
-    bind: ["format"],
+    bind: ["format", "precision"],
     pack: ["format"],
     "verify-pack": ["format"],
     inspect: ["binding"],
     import: css ? ["duration", "loop"] : ["format"],
     optimize: ["lossless", "trim-holds"],
-    build: ["target"],
+    build: ["target", ...(v.target === "runtime" ? ["precision"] : [])],
     analyze: [],
     verify: ["exact"],
   };
@@ -99,6 +105,7 @@ function run() {
     ...(Object.hasOwn(commands, cmd) ? commands[cmd] : []),
   ];
   if (
+    (precision !== "exact" && precision !== "balanced") ||
     (["pack", "decompress", "capture"].includes(cmd) && !v.output) ||
     (["pack", "verify-pack", "bind"].includes(cmd)
       ? !["figma", "figma-dev", "ir"].includes(v.format ?? "")
@@ -132,6 +139,7 @@ function run() {
     const files = compileCapture(
       JSON.parse(readFileSync(file, "utf8")),
       v.url === undefined ? undefined : figmaLink(v.url),
+      { precision },
     );
     const dir = v.output!;
     mkdirSync(dir);
@@ -160,7 +168,13 @@ function run() {
     const ir = Array.isArray(encoded)
       ? expandRuntime(encoded)
       : parseIR(encoded);
-    return { encoded, ir };
+    return {
+      encoded,
+      ir,
+      mode: Array.isArray(encoded)
+        ? clipPrecision(encoded as RuntimeClip)
+        : undefined,
+    };
   }
   function checkPack(input: unknown, dir: string) {
     return verifyPack(input, v.format as Format, {
@@ -173,6 +187,7 @@ function run() {
       readCapture(readFileSync(file)),
       v.format as Format,
       JSON.parse(read(other)),
+      { precision },
     );
     if (!clip) process.exitCode = 3;
     else if (v.output)
@@ -201,6 +216,7 @@ function run() {
     }
     return;
   }
+  const options = { precision } as const;
   function execute() {
     if (cmd === "verify-archive") {
       const raw = readFileSync(file);
@@ -230,12 +246,12 @@ function run() {
       if (!report.ok) process.exitCode = 3;
       return report;
     }
-    const { ir, encoded } = load(file);
+    const { ir, encoded, mode } = load(file);
     switch (cmd) {
       case "inspect":
         return inspectBinding(ir, v.binding!);
       case "analyze":
-        return analyze(ir, encoded);
+        return { ...analyze(ir, encoded), precision: mode };
       case "optimize": {
         if (v["trim-holds"]) return optimize(ir);
         const compact = shareTracks(ir);
@@ -245,7 +261,12 @@ function run() {
         return compact;
       }
       case "verify": {
-        const report = (v.exact ? verifyExact : verify)(ir, load(other).ir);
+        const candidate = load(other);
+        const report = v.exact
+          ? verifyExact(ir, candidate.ir)
+          : candidate.mode === "balanced"
+            ? verifyBalanced(ir, candidate.ir)
+            : verify(ir, candidate.ir);
         if (!report.ok) process.exitCode = 3;
         return report;
       }
@@ -253,7 +274,7 @@ function run() {
         if (v.target === "module") return buildTrackModule(ir);
         if (v.target === "indexed") return buildTrackModule(ir, "indexed");
         return v.target === "runtime"
-          ? buildRuntime(ir)
+          ? buildRuntime(ir, options)
           : JSON.parse(build(ir));
     }
   }

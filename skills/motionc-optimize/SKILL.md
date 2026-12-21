@@ -14,7 +14,7 @@ Use the installed CLI at `node_modules/.bin/motionc` or a built checkout's `node
 ```sh
 motionc analyze ir.json
 motionc optimize ir.json --lossless -o shared.json
-motionc build shared.json --target runtime -o clip.json
+motionc build shared.json --target runtime --precision exact -o clip.json
 motionc verify ir.json clip.json --exact
 ```
 

@@ -13,7 +13,9 @@ import { clipFor } from "./fixtures/spinkit/clips.ts";
 for (const name of ["wave", "grid", "pulse"]) {
   test(name + " preserves every timing, easing and pose across seeks", () => {
     const ir = parseIR(clipFor(name));
-    const clip = JSON.parse(JSON.stringify(buildRuntime(ir)));
+    const clip = JSON.parse(
+      JSON.stringify(buildRuntime(ir, { precision: "exact" })),
+    );
     assert.ok(verifyExact(ir, expandRuntime(clip)).ok);
     const play = createSampler(clip);
     const times = ir.tracks.flatMap((keys) =>
@@ -31,7 +33,7 @@ for (const name of ["wave", "grid", "pulse"]) {
 }
 test("direct keys are cached, read only and independent of the asset", () => {
   const ir = parseIR(clipFor("pulse"));
-  const asset = buildRuntime(ir);
+  const asset = buildRuntime(ir, { precision: "exact" });
   for (const clip of [asset, JSON.parse(JSON.stringify(asset))]) {
     const frozen = Object.isFrozen(clip[7][0]);
     const reader = createTrackReader(
@@ -79,12 +81,15 @@ test("frequent columns get short IDs while shared clocks handle ties and distinc
       channels: { x: 139 },
     });
   const ir = parseIR(data),
-    clip = buildRuntime(ir),
+    clip = buildRuntime(ir, { precision: "exact" }),
     play = createSampler(clip);
   const index = trackIndex(clip, ir.layers.at(-1)!.binding, "x");
   assert.ok(index >= 0 && index < 10);
   assert.ok(clip[3][index][0] < 10);
-  assert.deepEqual(buildRuntime(expandRuntime(clip)), clip);
+  assert.deepEqual(
+    buildRuntime(expandRuntime(clip), { precision: "exact" }),
+    clip,
+  );
   for (const t of [
     10, 499, 500, 501, 109, 110, 1280, 111, 542, 523, 501, 0, -1,
   ]) {

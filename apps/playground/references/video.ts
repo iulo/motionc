@@ -40,7 +40,7 @@ if (payload) {
   });
   ir = parseIR({ ...source, layers });
 }
-const runtime = buildRuntime(ir);
+const runtime = buildRuntime(ir, { precision: "exact" });
 assert.ok(verifyExact(ir, expandRuntime(runtime)).ok);
 const input = [
   "-v",

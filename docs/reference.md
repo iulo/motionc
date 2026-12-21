@@ -73,6 +73,30 @@ exactness checks. `clipInfo(clip)` returns durationMs, loop and events.
 `bindSampler(clip, writers)` resolves all callbacks before the first draw.
 Both are exported from `@motionc/runtime`.
 
+## Precision
+
+`build --target runtime`, `bind` and `capture` accept `--precision balanced`
+(default) or `--precision exact`. In JS use `buildRuntime(ir, { precision: "exact" })`,
+`motionc({ precision: "exact" })` in Vite, or pass the options as the final
+argument of `bindUI`, `bindTimeline` or `compileCapture(input, expected, options)`.
+
+- **exact** keeps imported numbers and uses the reference-equivalent sampler.
+- **balanced** rounds position and rotation to two decimal places and scale
+  and opacity to four. Shared tracks use the finer precision. The compiler
+  budgets 0.01 position units or degrees and 0.0001 scale or opacity per
+  segment, accounting for curve overshoot and solver error. If any segment
+  exceeds the budget the entire clip uses exact. These are local property
+  budgets. Parent transforms and rendering can amplify screen differences.
+  The player tries Newton iteration with bisection for difficult curves.
+
+Both preserve timestamps, ties, curve definitions, frame indices and events.
+Use `clipPrecision(clip)` or `motionc analyze clip.json` to check the effective mode.
+For a balanced candidate, `verify source.json clip.json` checks decoded keys
+against the deterministic rounded timeline. `verify --exact` always compares
+decoded timelines strictly, independent of the playback algorithm. Neither
+check measures rendered pixels. Expanding rounded data or recompiling it
+as exact cannot recover the original values.
+
 ## Ship a runtime clip
 
 Build the runtime asset offline. Compare it to the full tracks on the same
@@ -82,7 +106,7 @@ animation. Short clips can grow when there is little to share.
 out=$(mktemp -d)
 mc() { pnpm exec motionc "$@"; }
 mc pack examples/orbit.json --format figma-dev -o "$out/design"
-mc build "$out/design/tracks.json" --target runtime -o "$out/runtime.json"
+mc build "$out/design/tracks.json" --target runtime --precision exact -o "$out/runtime.json"
 mc verify "$out/design/tracks.json" "$out/runtime.json" --exact
 mc analyze "$out/design/tracks.json"
 mc analyze "$out/runtime.json"
@@ -119,15 +143,18 @@ preserves the reference solver's 56 subdivisions.
 Treat clip and results as read-only.
 The application owns the clock, dispatches events and applies layout offsets.
 The sampler expects trusted build output. Run validation offline before
-deploying assets. It checks only the format tag at initialization.
+deploying assets. It checks the format tag and precision marker at initialization.
 
 The compiler and sampler use a single JSON layout. Rebuild runtime assets from
 their source timelines when upgrading the preview. Deploy the player and its
 assets together.
 
 ```text
-["mc", signedDuration, layers, tracks, times, values, easings, curves, events?]
+["mc", signedDuration, layers, tracks, times, values, easings, curves, events?, "b"?]
 ```
+
+Balanced clips include an event list (possibly empty) and a trailing `"b"`.
+Clips without that marker use exact playback.
 
 The absolute duration is in milliseconds. A negative duration enables looping.
 Zero is invalid. An omitted event list means no events. To schedule events,
@@ -139,7 +166,7 @@ select x, y, scaleX, scaleY, rotation, opacity and frame. For example,
 `["tile", 33, 0, 2]` animates x with track 0 and opacity with track 2.
 Each track is a triple of indices into times, values and easings. Each easing
 entry indexes curves. The compiler checks the serialized clip against the
-imported timeline, including endpoint keys, ties and event order.
+selected precision projection, including endpoint keys, ties and event order.
 Use `build runtime.json --target json` to expand offline.
 CLI analyze reports the input format's compact byte size. Counts refer to
 resolved tracks, each counted once.
@@ -382,7 +409,7 @@ settings or renderer behavior.
 **Sample equivalence.** The old endpoint trimming mode is available as
 `optimize --trim-holds` (existing JS `optimize(ir)`). It trims equal-value
 outer holds on non-frame tracks and keeps timestamp ties. Avoid it for
-clients reading explicit keys. Plain `verify` checks normalized structure
+clients reading explicit keys. For unmarked clips and IR, plain `verify` checks normalized structure
 and samples around keys, events and wraps, plus grid and deterministic seek
 times. It can accept a trimmed clip that fails `verify --exact`.
 

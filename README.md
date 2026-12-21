@@ -106,8 +106,13 @@ Save a single animation as `fade.css`.
 ```sh
 npx motionc import fade.css --duration 300 -o fade.source.json
 npx motionc build fade.source.json --target runtime -o fade.json
-npx motionc verify fade.source.json fade.json --exact
+npx motionc verify fade.source.json fade.json
 ```
+
+In this checkout, runtime builds, binding and capture default to `balanced`.
+The compiler rounds channel values within a budget and the player uses a
+faster Bézier solver. Use `--precision exact` for original values and strict
+sampling. Keep the source for rebuilding. See [precision](docs/reference.md#precision).
 
 For `fade.json`, use a single writer, `notice(v) { notice.style.opacity = String(v.opacity); }`. The
 keyframes name becomes the binding name. The [supported CSS subset](docs/reference.md#accepted-source-profiles)

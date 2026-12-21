@@ -2,7 +2,8 @@ import { z } from "zod";
 import { parseIR, props, curve, type IR, type Key } from "./ir.js";
 import { shareTracks } from "./optimize.js";
 import { verifyExact } from "./verify.js";
-import type { RuntimeClip, RuntimeLayer } from "@motionc/runtime";
+import { balance } from "./precision.js";
+import type { Precision, RuntimeClip, RuntimeLayer } from "@motionc/runtime";
 
 function pool<T>() {
   const data: T[] = [],
@@ -46,8 +47,16 @@ function rank<T>(rows: T[], refs: number[][], column?: number) {
   }
 }
 
-export function buildRuntime(source: IR): RuntimeClip {
-  const ir = shareTracks(source);
+export type RuntimeOptions = { precision?: Precision };
+export function buildRuntime(
+  source: IR,
+  { precision = "balanced" }: RuntimeOptions = {},
+): RuntimeClip {
+  if (precision !== "exact" && precision !== "balanced")
+    throw Error("invalid precision");
+  const original = shareTracks(source);
+  const projected = precision === "balanced" ? balance(original) : null;
+  const ir = projected ? shareTracks(projected) : original;
   const times = pool<number[]>(),
     values = pool<number[]>(),
     easings = pool<number[]>(),
@@ -92,9 +101,10 @@ export function buildRuntime(source: IR): RuntimeClip {
     easings.data,
     curves.data,
   ];
-  if (ir.events.length) clip[8] = ir.events;
+  if (ir.events.length || projected) clip[8] = ir.events;
+  if (projected) clip[9] = "b";
   const check = verifyExact(
-    source,
+    projected ?? source,
     expandRuntime(JSON.parse(JSON.stringify(clip))),
   );
   if (!check.ok) throw Error("runtime mismatch at " + check.mismatch);
@@ -124,6 +134,7 @@ const schema = z.tuple([
   z.array(z.array(index).min(1)),
   z.array(curve),
   z.array(z.strictObject({ name: z.string(), time: z.number() })).optional(),
+  z.literal("b").optional(),
 ]);
 
 // Offline only. Validate the wire format before checking timeline semantics.
@@ -164,4 +175,13 @@ export function expandRuntime(input: unknown): IR {
     layers,
     tracks,
   });
+}
+
+/** Compare decoded keys to the deterministic balanced projection. */
+export function verifyBalanced(source: IR, candidate: IR) {
+  const expected = balance(shareTracks(source));
+  const result = expected
+    ? verifyExact(expected, candidate)
+    : { ok: false, mismatch: "precision" };
+  return { ...result, mode: "balanced" as const };
 }

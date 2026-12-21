@@ -1,8 +1,8 @@
-import { buildRuntime } from "./compile-runtime.js";
+import { buildRuntime, type RuntimeOptions } from "./compile-runtime.js";
 import { parseIR } from "./ir.js";
 
 /** Transform JSON before Vite's JSON plugin, keeping its normal import and HMR handling. */
-export function motionc() {
+export function motionc(options?: RuntimeOptions) {
   return {
     name: "motionc",
     enforce: "pre" as const,
@@ -10,7 +10,7 @@ export function motionc() {
       if (!id.endsWith(".motion.json") || id.startsWith("\0")) return;
       try {
         const ir = parseIR(JSON.parse(source.replace(/^\uFEFF/, "")));
-        return { code: JSON.stringify(buildRuntime(ir)), map: null };
+        return { code: JSON.stringify(buildRuntime(ir, options)), map: null };
       } catch (cause) {
         throw new Error("Cannot compile " + id + ": " + String(cause), {
           cause,

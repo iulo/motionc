@@ -1,5 +1,6 @@
 import {
   bindTimeline,
+  type RuntimeOptions,
   packTimeline,
   verifyTimelinePack,
   parseIR,
@@ -43,6 +44,11 @@ export function verifyPack(
   return verifyTimelinePack(read(input, format), files);
 }
 
-export function bindUI(input: unknown, format: Format, manifest: unknown) {
-  return bindTimeline(read(input, format), manifest);
+export function bindUI(
+  input: unknown,
+  format: Format,
+  manifest: unknown,
+  options?: RuntimeOptions,
+) {
+  return bindTimeline(read(input, format), manifest, options);
 }

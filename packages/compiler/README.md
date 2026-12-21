@@ -16,7 +16,9 @@ export default defineConfig({ plugins: [motionc()] });
 Use a **motionc IR v1** timeline as the source. For example, run
 `pnpx @motionc/cli import fade.css --duration 300 -o fade.motion.json`.
 Import the JSON from application code. The plugin compiles it and verifies
-exact reconstruction before Vite handles the JSON import.
+the selected precision before Vite handles the JSON import. The default is
+`balanced`. Use `motionc({ precision: "exact" })` or
+`buildRuntime(ir, { precision: "exact" })` to preserve every imported value.
 
 ```js
 import clip from "./fade.motion.json";

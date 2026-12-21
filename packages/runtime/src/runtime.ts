@@ -11,6 +11,7 @@ export type RuntimeLayer = [
   ...refsAndId: (number | string)[],
 ];
 
+export type Precision = "exact" | "balanced";
 export type RuntimeClip = [
   format: "mc",
   signedDuration: number,
@@ -21,10 +22,17 @@ export type RuntimeClip = [
   easings: number[][],
   curves: Curve[],
   events?: ClipEvent[],
+  precision?: "b",
 ];
 
 function checkFormat(clip: RuntimeClip) {
-  if (clip[0] !== "mc") throw Error("unsupported runtime format");
+  if (clip[0] !== "mc" || (clip[9] !== undefined && clip[9] !== "b"))
+    throw Error("unsupported runtime format");
+}
+
+export function clipPrecision(clip: RuntimeClip): Precision {
+  checkFormat(clip);
+  return clip[9] ? "balanced" : "exact";
 }
 
 // Resolve once at setup. Indices are local to a compiled clip.
@@ -112,7 +120,7 @@ export function createTrackReader(clip: RuntimeClip, index: number) {
     scratch = new Float64Array(1);
   g.columns.push(values);
   g.ids.push(0);
-  const curves = cs.map(prepare);
+  const curves = cs.map((c) => prepare(c, clip[9] === "b"));
   type Entry = readonly [number, number, Readonly<Curve>];
   const keys = new Map<number, Entry>();
   return {
@@ -145,7 +153,7 @@ type Pose = { binding: string; values: Partial<Record<Prop, number>> };
 export function createColumnSampler(clip: RuntimeClip) {
   checkFormat(clip);
   const [, d, , tracks, times, values, easings, cs] = clip;
-  const curves = cs.map(prepare),
+  const curves = cs.map((c) => prepare(c, clip[9] === "b")),
     duration = Math.abs(d);
   const clocks = new Map<string, Group>(),
     groups: Group[] = [];

@@ -27,7 +27,9 @@ const input = read(source),
 const ir = importFigma(input);
 
 test("bindings keep timeline, source IDs and channels while changing only the target", () => {
-  const { report, clip } = bindUI(input, "figma", targets);
+  const { report, clip } = bindUI(input, "figma", targets, {
+    precision: "exact",
+  });
   assert.equal(report.ok, true);
   assert.deepEqual(
     report.layers.map((x) => x.via),
@@ -53,7 +55,10 @@ test("bindings keep timeline, source IDs and channels while changing only the ta
     })),
   };
   assert.ok(verifyExact(ir, restored).ok);
-  assert.deepEqual(bindUI(input, "figma", [...targets].reverse()).clip, clip);
+  assert.deepEqual(
+    bindUI(input, "figma", [...targets].reverse(), { precision: "exact" }).clip,
+    clip,
+  );
   const writes = new Map();
   const seek = bindSampler(
     clip,

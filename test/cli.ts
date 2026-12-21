@@ -72,3 +72,25 @@ test("build emits importable modules from either IR or compact JSON", async () =
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("precision is scoped to runtime builds and strict verification detects rounding", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "motionc-precision-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const src = join(dir, "ir.json"),
+    out = join(dir, "out.json");
+  const ir = JSON.parse(cli(0, "import", "examples/pulse.json"));
+  ir.tracks[0][0][1] = 0.123456789;
+  writeFileSync(src, JSON.stringify(ir));
+  const args = ["build", src, "--target", "runtime"];
+  cli(0, ...args, "-o", out);
+  assert.equal(JSON.parse(cli(0, "verify", src, out)).mode, "balanced");
+  cli(3, "verify", src, out, "--exact");
+  const bad = JSON.parse(readFileSync(out, "utf8"));
+  bad[5][0][0] += 0.001;
+  writeFileSync(out, JSON.stringify(bad));
+  cli(3, "verify", src, out);
+  cli(0, ...args, "--precision", "exact", "-o", out);
+  cli(0, "verify", src, out, "--exact");
+  cli(2, ...args, "--precision", "fast");
+  cli(2, "build", src, "--target", "json", "--precision", "exact");
+});
