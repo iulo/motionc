@@ -1,5 +1,5 @@
 {
-  "name": "motionc",
+  "name": "@motionc/cli",
   "version": "0.1.0",
   "description": "Offline motion compiler, asset verification and UI binding CLI",
   "type": "module",

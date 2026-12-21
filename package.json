@@ -25,7 +25,7 @@
     "@motionc/runtime": "workspace:*",
     "@motionc/core": "workspace:*",
     "@motionc/figma": "workspace:*",
-    "motionc": "workspace:*",
+    "@motionc/cli": "workspace:*",
     "typescript": "5.9.3",
     "prettier": "3.6.2",
     "@motionc/phaser": "workspace:*"

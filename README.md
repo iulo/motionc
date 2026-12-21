@@ -8,6 +8,15 @@ TypeScript sampler returns the property values to apply at any time.
 
 **0.1.0 preview** · Node.js 22+ · pnpm 10 · MIT · Offline after installation
 
+## Install the CLI
+
+```sh
+npm install -D @motionc/cli
+npm exec -- motionc --help
+```
+
+For playback alone, install `@motionc/runtime`.
+
 ## Workspace
 
 Run `pnpm install --frozen-lockfile` and `pnpm run build` at the repository root.
@@ -21,7 +30,7 @@ For Phaser, [bind a compiled clip](packages/phaser/README.md) with
 
 ## Coding assistant skills
 
-The CLI ships these folders under `node_modules/motionc/skills/`. Copy or link the complete folders into your assistant’s skills directory, including the measurement script. The player has no AI dependency.
+The CLI ships these folders under `node_modules/@motionc/cli/skills/`. Copy or link the complete folders into your assistant’s skills directory, including the measurement script. The player has no AI dependency.
 
 - [motionc-capture](skills/motionc-capture/SKILL.md) imports keyframes from a design or a saved capture.
 - [motionc-bind](skills/motionc-bind/SKILL.md) connects layers to existing UI components.

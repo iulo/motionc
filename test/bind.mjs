@@ -17,7 +17,7 @@ import {
   parseIR,
   sample,
   verifyExact,
-} from "motionc";
+} from "@motionc/cli";
 import { bindSampler, clipInfo, createSampler } from "@motionc/runtime";
 const source = "examples/bindings/add.json",
   config = "examples/bindings/targets.json";

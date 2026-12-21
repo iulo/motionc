@@ -6,7 +6,7 @@ import {
   parseIR,
   sample,
   verifyExact,
-} from "motionc";
+} from "@motionc/cli";
 import { createSampler, createTrackReader, trackIndex } from "@motionc/runtime";
 import { clipFor } from "./fixtures/spinkit/clips.mjs";
 

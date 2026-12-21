@@ -65,7 +65,7 @@ try {
     [archives[0]],
     `
   import {createSampler, clipInfo, type RuntimeClip} from "@motionc/runtime";
-  const clip: RuntimeClip = ${JSON.stringify((await import("motionc")).compileCapture(read(example)).runtime)};
+  const clip: RuntimeClip = ${JSON.stringify((await import("@motionc/cli")).compileCapture(read(example)).runtime)};
   const at=createSampler(clip);
   const first=JSON.stringify(at(0));
   if(!clipInfo(clip).durationMs || first===JSON.stringify(at(300))) throw Error("frozen");
@@ -96,7 +96,7 @@ try {
     archives,
     `
   import { createSampler, indexedKey, prepareBezier12, sampleIndexed, type IndexedTrack } from "@motionc/runtime";
-  import { createSampler as original } from "motionc/runtime";
+  import { createSampler as original } from "@motionc/cli/runtime";
   import {emitTrackList, buildRuntime, importCSS} from "@motionc/core";
   import {captureMotion} from "@motionc/figma";
   const source=emitTrackList([[[0,0],[10,2]]], "indexed");
@@ -109,7 +109,7 @@ try {
  `,
   );
   for (const name of [
-    "motionc",
+    "@motionc/cli",
     "@motionc/figma",
     "@motionc/runtime",
     "@motionc/core",
@@ -124,7 +124,7 @@ try {
           read(join(full.cwd, "node_modules", dep, "package.json")).version,
         );
     }
-    if (name === "motionc")
+    if (name === "@motionc/cli")
       for (const skill of [
         "motionc-capture",
         "motionc-bind",
@@ -138,10 +138,14 @@ try {
           ).includes(skill),
         );
   }
+  const cli = read(join(full.cwd, "node_modules/@motionc/cli/package.json"));
+  assert.equal(cli.name, "@motionc/cli");
+  assert.deepEqual(cli.bin, { motionc: "bin/motionc.js" });
+  assert.ok(!read(join(full.cwd, "package-lock.json")).packages["node_modules/motionc"]);
   const mc = join(full.cwd, "node_modules/.bin/motionc");
   const size = join(
     full.cwd,
-    "node_modules/motionc/skills/motionc-optimize/scripts/size.mjs",
+    "node_modules/@motionc/cli/skills/motionc-optimize/scripts/size.mjs",
   );
   const roots = ["base", "candidate"].map((id, i) => {
     const dir = join(full.cwd, id);

@@ -10,7 +10,7 @@ import {
   sample,
   verifyExact,
   parseIR,
-} from "motionc";
+} from "@motionc/cli";
 import { createSampler, createTrackReader, trackIndex } from "@motionc/runtime";
 
 const source = parseIR({

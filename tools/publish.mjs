@@ -3,7 +3,9 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
 
-const tag = process.env.GITHUB_REF_NAME;
+const ref = process.env.GITHUB_REF_NAME;
+const cliOnly = ref?.startsWith("cli-");
+const tag = ref?.replace(/^cli-/, "");
 if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw Error("Expected a release tag");
 const version = tag.slice(1);
 const pending = [];
@@ -12,7 +14,15 @@ const summary = (line) =>
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + "\n");
 let first = false;
 for (const pkg of ["runtime", "core", "figma", "phaser", "cli"]) {
-  const name = pkg === "cli" ? "motionc" : "@motionc/" + pkg;
+  const name = "@motionc/" + pkg;
+  if (cliOnly && pkg !== "cli") {
+    const response = await fetch(
+      "https://registry.npmjs.org/" + name.replace("/", "%2f") + "/" + version,
+    );
+    if (!response.ok || (await response.json()).version !== version)
+      throw Error("Missing published sibling " + name + "@" + version);
+    continue;
+  }
   const file =
     "./dist/release/" +
     name.replace(/^@/, "").replace("/", "-") +

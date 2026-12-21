@@ -2,10 +2,11 @@
 
 ## 0.1.0 — Preview
 
+- Publish the CLI as `@motionc/cli` with the `motionc` executable.
 - Add motionc-optimize and motionc-verify skills, a JS and JSON size comparison script and a tagged release workflow.
 - Export standalone key tables and indexed tracks for custom players, with optional sampling helpers.
 - Add the optional `@motionc/phaser` adapter and low-level `createColumnSampler` for reading a borrowed buffer by track index.
-- Split the pnpm workspace into five packages and two apps. The standalone player is `@motionc/runtime`. The `motionc/runtime` entry remains available in the CLI package.
+- Split the pnpm workspace into five packages and two apps. The standalone player is `@motionc/runtime`. The `@motionc/cli/runtime` entry remains available in the CLI package.
 
 - Capture Figma Motion with a read-only script, coding skill and local plugin. Verify imported timelines before exporting runtime JSON.
 - Match animation layers to existing UI with `bind`, inspect conflicts and drive registered writers with `bindSampler`.

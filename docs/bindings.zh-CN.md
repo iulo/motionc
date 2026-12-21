@@ -8,11 +8,11 @@
 
 在源码目录用 Node.js 22 或更高版本运行 `pnpm install --frozen-lockfile` 和 `pnpm run bindings`，直接打开 `apps/playground/dist/bindings.html`。匹配报告在 `apps/playground/dist/bindings.report.json`，供应用加载的文件在 `apps/playground/dist/bindings.runtime.json`。输入是手工编写的 Figma 格式快照。
 
-要在另一个项目使用 CLI，在根目录运行 `pnpm run pack:all`，然后在应用目录运行 `npm install /path/to/motionc/dist/packages/*.tgz`，同时安装四个本地包。应用里用 `./node_modules/.bin/motionc` 替代下文的 `pnpm exec motionc`。只播放时，单独安装 `motionc-runtime-0.1.0.tgz` 即可。
+在应用目录运行 `npm install -D @motionc/cli`，然后用 `./node_modules/.bin/motionc` 替代下文的 `pnpm exec motionc`。只播放时，单独安装 `@motionc/runtime` 即可。
 
 ## 让编程助手接入
 
-把下面的文件路径换成自己的，交给可以读取应用代码的编程助手。安装本地包后，技能路径是 `node_modules/motionc/skills/motionc-bind/SKILL.md`。
+把下面的文件路径换成自己的，交给可以读取应用代码的编程助手。安装本地包后，技能路径是 `node_modules/@motionc/cli/skills/motionc-bind/SKILL.md`。
 
 > 请按 skills/motionc-bind/SKILL.md，把 add.json 接到 src/Cart.tsx 里的已有购物袋组件。读取真实引用，生成 targets.json，运行 bind，接入播放，并测试连续点击、重播和卸载。保留原来的布局、计数和事件逻辑。不能确定的映射请列出候选，不要猜。
 
@@ -77,4 +77,4 @@ export function connect(clip, cart) {
 
 源码内的 `examples/bindings/motion.mjs` 示范重播、减少动态效果、卸载和样式恢复。`panel.mjs` 配合 `panel-targets.json` 演示场景树的事件时钟、角度转弧度和静态缩放叠加。运行 `pnpm test` 检查映射和时钟，运行 `pnpm run test:pixels` 检查 Chrome 交互。
 
-编译期也可从 `motionc` 导入 `bindUI(source, format, targets)`，获得 `{report, clip}`。匹配冲突时 `clip` 为 null，输入格式错误则抛出异常。编译器只更换绑定名，校验序列化产物后还会还原绑定名并对照原始时间轴。直接对改名前后的文件运行 `verify --exact` 会报告绑定名变化。运行时文件保留源图层 ID 和事件名，分发前请核查。
+编译期也可从 `@motionc/cli` 导入 `bindUI(source, format, targets)`，获得 `{report, clip}`。匹配冲突时 `clip` 为 null，输入格式错误则抛出异常。编译器只更换绑定名，校验序列化产物后还会还原绑定名并对照原始时间轴。直接对改名前后的文件运行 `verify --exact` 会报告绑定名变化。运行时文件保留源图层 ID 和事件名，分发前请核查。

@@ -7,7 +7,7 @@ import {
   importFigma,
   sample,
   verifyExact,
-} from "motionc";
+} from "@motionc/cli";
 import { createSampler } from "@motionc/runtime";
 
 const cubic = [0.5, 0, 0.5, 1];

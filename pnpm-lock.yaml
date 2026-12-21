@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@motionc/cli':
+        specifier: workspace:*
+        version: link:packages/cli
       '@motionc/core':
         specifier: workspace:*
         version: link:packages/core
@@ -20,9 +23,6 @@ importers:
       '@motionc/runtime':
         specifier: workspace:*
         version: link:packages/runtime
-      motionc:
-        specifier: workspace:*
-        version: link:packages/cli
       prettier:
         specifier: 3.6.2
         version: 3.6.2

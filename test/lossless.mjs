@@ -14,7 +14,7 @@ import {
   verifyPack,
   sample,
   build,
-} from "motionc";
+} from "@motionc/cli";
 
 function clip() {
   const x = [

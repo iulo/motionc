@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { compressJSON, decompressJSON } from "motionc/archive";
+import { compressJSON, decompressJSON } from "@motionc/cli/archive";
 import { brotliCompressSync } from "node:zlib";
 
 function motion() {

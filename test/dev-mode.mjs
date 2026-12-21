@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { importDevMode, sample } from "motionc";
+import { importDevMode, sample } from "@motionc/cli";
 const source = readFileSync("examples/orbit.json", "utf8");
 const data = () => JSON.parse(source);
 test("Dev Mode clip with outgoing easing, radians, vector and loop", () => {
