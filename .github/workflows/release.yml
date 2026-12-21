@@ -3,6 +3,18 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      retry_package:
+        description: On main, retry one failed staging submission
+        type: choice
+        default: none
+        options: [none, motionc, '@motionc/runtime', '@motionc/core', '@motionc/figma', '@motionc/phaser']
+      release_tag:
+        description: Existing release tag for single-package retry
+        type: string
+      archive_sha256:
+        description: Expected SHA256 from the reviewed release
+        type: string
 
 permissions:
   contents: read
@@ -12,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'iulo/motionc' && github.ref_type == 'tag'
+    if: github.repository == 'iulo/motionc' && github.ref_type == 'tag' && (github.event_name == 'push' || inputs.retry_package == 'none')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -89,3 +101,60 @@ jobs:
       - run: node tools/publish.mjs
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
+  restage:
+    name: Restage one verified npm archive
+    if: github.repository == 'iulo/motionc' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.retry_package != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+      - name: Download and verify one release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag }}
+          PACKAGE: ${{ inputs.retry_package }}
+          DIGEST: ${{ inputs.archive_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$PACKAGE" =~ ^(motionc|@motionc/(core|figma|phaser|runtime))$ ]]
+          file="${PACKAGE##@}-${TAG#v}.tgz"
+          file="${file//\//-}"
+          gh release download "$TAG" -p "$file" -p SHA256SUMS
+          grep -Fx "$DIGEST  $file" SHA256SUMS | sha256sum -c -
+          tar -xOf "$file" package/package.json > manifest.json
+          FILE="$file" node --input-type=module <<'JS'
+          import { readFileSync, appendFileSync } from "node:fs";
+          import { createHash } from "node:crypto";
+          const m = JSON.parse(readFileSync("manifest.json"));
+          if (m.name !== process.env.PACKAGE || "v" + m.version !== process.env.TAG ||
+              m.publishConfig?.registry !== "https://registry.npmjs.org/" || m.private)
+            throw Error("Release metadata mismatch");
+          const res = await fetch("https://registry.npmjs.org/" + m.name.replace("/", "%2f"));
+          if (res.ok) {
+            const current = (await res.json()).versions?.[m.version];
+            if (current) {
+              const file = m.name.replace(/^@/, "").replace("/", "-") + "-" + m.version + ".tgz";
+              const hash = createHash("sha512").update(readFileSync(file)).digest("base64");
+              if (current.dist.integrity !== "sha512-" + hash) throw Error("Published version conflicts");
+              console.log("Already published with matching integrity");
+              process.exit(0);
+            }
+          } else if (res.status !== 404) throw Error("Registry check failed");
+          appendFileSync(process.env.GITHUB_ENV, "ARCHIVE="+process.env.FILE+"\n");
+          JS
+      - name: Stage the selected archive
+        if: env.ARCHIVE != ''
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN"
+          npm stage publish "./$ARCHIVE" --ignore-scripts --access public --registry=https://registry.npmjs.org/
