@@ -145,10 +145,6 @@ project. Use `--agent claude` for Claude Code. [Installation options](docs/refer
 
 [Capture](skills/motionc-capture/SKILL.md) · [Bind](skills/motionc-bind/SKILL.md) · [Optimize](skills/motionc-optimize/SKILL.md) · [Verify](skills/motionc-verify/SKILL.md)
 
-## Upgrading from the standalone Phaser package
-
-Replace `@motionc/core` with `@motionc/compiler` in build scripts. Replace imports from `@motionc/phaser` with `@motionc/runtime/phaser`. Install `@motionc/runtime` for playback. Add `@motionc/compiler` as a dev dependency only if your project compiles animations. Remove the old packages once all imports have moved.
-
 ## What ships?
 
 Use the compiled JSON and `@motionc/runtime` or the Phaser adapter. Keep the
