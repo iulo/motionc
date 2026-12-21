@@ -1,8 +1,9 @@
 name: CI
 on:
   push:
-    branches: ['**']
+    branches-ignore: [main]
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -26,6 +27,8 @@ jobs:
         run: pnpm run check
       - run: pnpm test
       - run: pnpm run test:packages
+      - run: pnpm run test:release
+        if: matrix.node == 24
       - run: pnpm run test:pixels
         if: matrix.node == 24
       - run: pnpm run test:references

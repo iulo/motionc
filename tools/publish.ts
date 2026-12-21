@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
 
-const ref = process.env.GITHUB_REF_NAME;
+const ref = process.env.RELEASE_TAG;
 const cliOnly = ref?.startsWith("cli-");
 const tag = ref?.replace(/^cli-/, "");
 if (!tag || !/^v\d+\.\d+\.\d+$/.test(tag))

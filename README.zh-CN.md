@@ -20,6 +20,8 @@ npm exec -- motionc --help
 源码开发使用 Node 22.18 及以上的 22.x 版本或 Node 24+。
 在根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm run build`。播放器、编译器、Figma 适配、[Phaser 适配](packages/phaser/README.md) 和 CLI 分别位于 `packages/` 下，插件和演示页位于 `apps/` 下。[构建与打包说明](docs/workspace.md)
 
+合入 `main` 时使用 Conventional Commits。CI 通过后，`fix` 和 `perf` 升补丁版本，`feat` 升次版本，带 `!` 或 `BREAKING CHANGE:` 的破坏性变更升主版本。仅修改文档、测试或做内部重构时，用 `docs`、`test`、`refactor` 跳过发布。五个包统一版本，提交前无需手动改版本号或打标签。[自动发布与失败重试](docs/workspace.md#release-from-github-actions)
+
 ## 编程助手技能
 
 CLI 安装包的 `node_modules/@motionc/cli/skills/` 里包含四个技能。把需要的目录完整复制或链接到编程助手的技能目录，保留其中的脚本。播放器运行时无需调用模型。

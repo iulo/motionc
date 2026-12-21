@@ -1,51 +1,90 @@
 name: Release
 on:
   push:
+    branches: [main]
     tags: ['v*', 'cli-v*']
   workflow_dispatch:
 
 permissions:
   contents: read
 concurrency:
-  group: release-${{ github.ref }}
+  group: motionc-release
   cancel-in-progress: false
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
   build:
-    if: github.repository == 'iulo/motionc' && github.ref_type == 'tag'
+    needs: checks
+    if: github.repository == 'iulo/motionc' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    outputs:
+      tag: ${{ steps.prepare.outputs.tag || steps.manual.outputs.tag }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - name: Type-check packages, apps, tests and tools
-        run: pnpm run check
-      - run: pnpm test
-      - run: pnpm run test:pixels
-      - run: pnpm run test:references
-      - run: pnpm run pack:all
-      - run: node tools/check-packages.ts dist/packages
-      - run: python3 tools/release.py "$GITHUB_REF_NAME"
+      - name: Calculate the next version and stage a local release
+        id: prepare
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node tools/prepare-release.ts
+      - name: Use an existing release tag
+        if: github.ref_type == 'tag'
+        id: manual
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^(cli-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - name: Verify final archives and scan source and artifacts
+        if: steps.prepare.outputs.tag || steps.manual.outputs.tag
+        env:
+          TAG: ${{ steps.prepare.outputs.tag || steps.manual.outputs.tag }}
+        run: |
+          pnpm run build
+          pnpm run pack:all
+          node tools/check-packages.ts dist/packages
+          python3 tools/release.py "$TAG"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.prepare.outputs.tag || steps.manual.outputs.tag
         with:
           name: release
           path: dist/release/
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.prepare.outputs.tag
+        with:
+          name: release-commit
+          path: ${{ runner.temp }}/release.bundle
+          if-no-files-found: error
+          retention-days: 7
   github:
     name: GitHub Release
     needs: build
+    if: needs.build.outputs.tag
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        if: github.ref == 'refs/heads/main'
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: release-commit
+          path: ${{ runner.temp }}
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: release
@@ -57,22 +96,31 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sha256sum -c SHA256SUMS
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/previous"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            git fetch "$RUNNER_TEMP/release.bundle" "refs/tags/$TAG:refs/tags/$TAG"
+            test "$(git rev-parse "$TAG^")" = "$GITHUB_SHA"
+            # A newer main must win. Neither ref moves if the push is rejected.
+            git push --atomic origin "refs/tags/$TAG^{}:refs/heads/main" "refs/tags/$TAG"
+            git show "${TAG}:CHANGELOG.md" | awk '/^## / { n++ } n == 1' > "$RUNNER_TEMP/notes.md"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release download "$TAG" --dir "$RUNNER_TEMP/previous"
             diff -qr . "$RUNNER_TEMP/previous"
-          elif [[ "$GITHUB_REF_NAME" == cli-v* ]]; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
-              --title "@motionc/cli ${GITHUB_REF_NAME#cli-}" \
+          elif [[ "$TAG" == cli-v* ]]; then
+            gh release create "$TAG" --verify-tag --latest=false \
+              --title "@motionc/cli ${TAG#cli-}" \
               --notes "Scoped CLI package with the motionc command and four skills. Verify the archive with SHA256SUMS." \
               ./motionc-cli-*.tgz SHA256SUMS
           else
-            gh release create "$GITHUB_REF_NAME" --verify-tag --title "motionc $GITHUB_REF_NAME" \
-              --notes "Five npm archives, four coding assistant skills, the local Figma plugin and offline demos. Verify downloads with SHA256SUMS. See CHANGELOG.md for changes." \
+            notes=(--notes "See CHANGELOG.md for changes and SHA256SUMS for archive checksums.")
+            if [[ -s "$RUNNER_TEMP/notes.md" ]]; then notes=(--notes-file "$RUNNER_TEMP/notes.md"); fi
+            gh release create "$TAG" --verify-tag --title "motionc $TAG" \
+              "${notes[@]}" \
               ./*.tgz ./*.zip SHA256SUMS
           fi
   npm:
     name: Publish to npm with OIDC
-    needs: github
+    needs: [build, github]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -92,3 +140,5 @@ jobs:
           path: dist/release
       - run: cd dist/release && sha256sum -c SHA256SUMS
       - run: node tools/publish.ts
+        env:
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}

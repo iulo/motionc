@@ -1,0 +1,31 @@
+{
+  "npm": false,
+  "github": { "release": false },
+  "git": {
+    "requireUpstream": false,
+    "push": false,
+    "commitMessage": "chore(release): v${version}",
+    "tagName": "v${version}",
+    "tagMatch": "v[0-9]*",
+    "tagAnnotation": "motionc v${version}"
+  },
+  "plugins": {
+    "@release-it/conventional-changelog": {
+      "preset": "conventionalcommits",
+      "strictSemVer": true,
+      "infile": "CHANGELOG.md"
+    },
+    "@release-it/bumper": {
+      "in": "packages/runtime/package.json",
+      "out": [
+        "packages/*/package.json",
+        "apps/*/package.json",
+        "README.md",
+        "README.zh-CN.md",
+        "docs/workspace.md",
+        "packages/phaser/README.md",
+        { "file": "apps/playground/demo.html", "type": "text/plain" }
+      ]
+    }
+  }
+}

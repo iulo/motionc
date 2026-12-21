@@ -94,9 +94,35 @@ own package name. Never ship a workspace directory as an npm tarball.
 
 ## Release from GitHub Actions
 
-Align the versions of all five packages and their workspace dependencies, update the changelog and review the source snapshot. Push a matching `vX.Y.Z` tag from a tested commit. The Release workflow tests the code, inspects the source and archives, installs the exact tarballs in clean consumers, and publishes a GitHub Release with checksums. An existing GitHub Release must match byte for byte. For a partial npm failure, fix the trusted publisher settings and rerun the failed job. The job skips versions with matching integrity and stops on any conflict.
+Push Conventional Commits to `main`. For squash merges, use a conventional
+PR title. The Release workflow runs the CI matrix first. On Node 24,
+[release-it](https://github.com/release-it/release-it) reads the commits since
+the last workspace release and uses the highest applicable bump.
 
-Use a `cli-vX.Y.Z` tag for a separate CLI release at an aligned workspace version. All four sibling packages must already be available at that version on npm. The workflow tests all packages, attaches only the CLI archive and checksums to a separate GitHub Release, keeps the main release as latest and submits only `@motionc/cli`.
+- `fix(core): handle empty tracks` or `perf(runtime): cache easing` increments the patch.
+- `feat(phaser): support relative transforms` increments the minor.
+- `feat!:` or a `BREAKING CHANGE:` footer increments the major, even before 1.0.
+- Documentation, tests, refactoring, chores and CI changes alone skip publication.
+
+Keep the five package versions, app versions, changelog and release tags under
+automation. The conventional-changelog and bumper plugins update them in a
+disposable checkout. The runner checks the final tarballs in clean consumers
+and scans the source and archives before the write job pushes one release
+commit and tag atomically. The original v0.1.2 tag is preserved. Only the
+initial comparison in the runner uses its tree-identical rewritten commit.
+The release commit and tag use the workflow token, so GitHub Release and npm
+publication run in the same workflow. Pull the new commit before further work.
+
+Run `pnpm run test:release` with a current Node 24 (24.15+) to exercise the
+policy with a temporary local Git remote. The release tooling is development
+only. Never run a live npm publish for testing.
+
+If a newer push wins, its run includes the changes since the last tag. For a
+partial release, rerun the failed jobs with their original artifacts. After
+artifact expiry, dispatch Release on the existing tag. Published files must
+match byte for byte. The npm job checks all versions before publishing and
+skips matching versions on retry. The legacy `cli-vX.Y.Z` recovery path only
+publishes the CLI if all four sibling versions already exist.
 
 Each existing package must authorize GitHub Actions for owner `iulo`, repository `motionc` and workflow `release.yml` in its npm trusted publisher settings. Allow direct publishing. Leave the environment blank. Only the npm job has `id-token: write`. It uses a GitHub-hosted runner without an npm token. Configure new package names separately before adding them to this release flow.
 
