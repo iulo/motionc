@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 — Preview
+
+- Add opt-in relative transforms, pivot offsets and crop reveals for Phaser bindings.
+- Add numeric track sampling, local pose writers and centered image transforms to the Phaser adapter.
+- Keep existing compiled clip semantics and the runtime format unchanged.
+
 ## 0.1.1 — Preview
 
 - Publish all five packages from GitHub Actions using npm trusted publishing.

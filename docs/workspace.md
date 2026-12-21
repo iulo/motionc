@@ -59,11 +59,11 @@ For playback alone, run the following from the consuming project, replacing
 the path with your checkout.
 
 ```sh
-npm install /path/to/motionc/dist/packages/motionc-runtime-0.1.1.tgz
+npm install /path/to/motionc/dist/packages/motionc-runtime-0.1.2.tgz
 ```
 
 For Phaser, install the runtime archive together with
-`motionc-phaser-0.1.1.tgz` in one command.
+`motionc-phaser-0.1.2.tgz` in one command.
 
 For all packages including the CLI and full API before registry publication, install the matching
 five local archives in one command in a clean project.

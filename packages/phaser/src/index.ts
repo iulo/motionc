@@ -26,13 +26,92 @@ export type PhaserTarget = {
 } & Partial<Events>;
 
 export type PhaserTargets = Readonly<Record<string, PhaserTarget>>;
+export type RelativeTransform = {
+  /** Local pixel offset from the object's origin before scale and rotation. */
+  pivot?: readonly [number, number];
+  /** Multiplier for x/y offsets in parent coordinates. */
+  unit?: number;
+  /** Use scaleX as a reveal fraction of this source rectangle. */
+  crop?: readonly [number, number, number, number];
+};
+
 export type PhaserOptions = {
+  transforms?: Readonly<Record<string, TransformWriter>>;
   /** Numeric frame index to atlas name, keyed by motion binding. */
   frames?: Readonly<Record<string, readonly Frame[]>>;
 };
 
 type Write = (columns: Float64Array) => void;
 const alpha = (v: number) => Math.max(0, Math.min(1, v));
+
+type TransformWriter = (
+  target: PhaserTarget,
+  channels: {
+    key: string;
+    x: number;
+    y: number;
+    sx: number;
+    sy: number;
+    angle: number;
+    opacity: number;
+    setFrame?: Write;
+  },
+) => Write;
+
+/** Capture the base transform at bind time. No allocation on seek. */
+export function relativeTransform(
+  options: RelativeTransform = {},
+): TransformWriter {
+  return (o, { key, x, y, sx, sy, angle, opacity, setFrame }) => {
+    const { unit = 1, pivot = [0, 0], crop } = options;
+    const [px, py] = pivot;
+    const image = o as PhaserTarget & {
+      setCrop?(x: number, y: number, width: number, height: number): unknown;
+    };
+    if (![px, py, unit].every(Number.isFinite))
+      throw Error("invalid relative transform for " + key);
+    if (
+      crop &&
+      (sx < 0 ||
+        typeof image.setCrop !== "function" ||
+        !crop.every(Number.isFinite) ||
+        crop[2] <= 0 ||
+        crop[3] <= 0)
+    )
+      throw Error("invalid crop binding for " + key);
+    const { x: x0, y: y0, scaleX, scaleY, angle: degrees } = o;
+    const radians = Math.PI / 180;
+    const cos = Math.cos(degrees * radians),
+      sin = Math.sin(degrees * radians);
+    const pivotX = px * scaleX * cos - py * scaleY * sin;
+    const pivotY = px * scaleX * sin + py * scaleY * cos;
+    const anchored =
+      (px !== 0 || py !== 0) && (angle >= 0 || (sx >= 0 && !crop) || sy >= 0);
+    return (v) => {
+      const a = degrees + (angle < 0 ? 0 : v[angle]);
+      const w = sx < 0 || crop ? scaleX : scaleX * v[sx];
+      const h = sy < 0 ? scaleY : scaleY * v[sy];
+      const dx = x < 0 ? 0 : unit * v[x];
+      const dy = y < 0 ? 0 : unit * v[y];
+      if (anchored) {
+        const c = Math.cos(a * radians),
+          s = Math.sin(a * radians);
+        o.x = x0 + dx + (pivotX - (px * w * c - py * h * s));
+        o.y = y0 + dy + (pivotY - (px * w * s + py * h * c));
+      } else {
+        if (x >= 0) o.x = x0 + dx;
+        if (y >= 0) o.y = y0 + dy;
+      }
+      if (sx >= 0 && !crop) o.scaleX = w;
+      if (sy >= 0) o.scaleY = h;
+      if (angle >= 0) o.angle = a;
+      if (opacity >= 0) o.alpha = alpha(v[opacity]);
+      setFrame?.(v);
+      if (crop)
+        image.setCrop!(crop[0], crop[1], crop[2] * alpha(v[sx]), crop[3]);
+    };
+  };
+}
 
 function frameWriter(
   clip: RuntimeClip,
@@ -82,6 +161,17 @@ function writer(
     frame = next(64);
   const setFrame =
     frame < 0 ? undefined : frameWriter(clip, key, o, frame, options);
+  if (options.transforms && Object.hasOwn(options.transforms, key))
+    return options.transforms[key](o, {
+      key,
+      x,
+      y,
+      sx,
+      sy,
+      angle,
+      opacity,
+      setFrame,
+    });
   switch (mask) {
     case 1:
       return (v) => {
@@ -222,3 +312,5 @@ export function play(
     destroy,
   };
 }
+
+export * from "./tracks.js";

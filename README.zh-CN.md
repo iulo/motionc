@@ -4,7 +4,7 @@
 
 把动画时间轴编译成紧凑的 JSON，直接驱动已有的 UI 组件。应用继续负责布局、素材、事件和时钟。播放器根据传入的毫秒数，返回各组件在这一刻的属性值。
 
-**0.1.1 预览版** · Node.js 22+ · pnpm 10 · MIT · 安装依赖后可离线使用
+**0.1.2 预览版** · Node.js 22+ · pnpm 10 · MIT · 安装依赖后可离线使用
 
 ## 安装命令行工具
 
@@ -81,7 +81,7 @@ pnpm exec motionc analyze dist/spin.runtime.json
 
 ## 接入现有组件
 
-运行 `pnpm run pack:all`，在业务项目安装 `dist/packages/motionc-runtime-0.1.1.tgz` 即可使用独立播放器 `@motionc/runtime`。Phaser 项目可一起安装同目录的 `motionc-phaser-0.1.1.tgz`，用 `play(scene, clip, { dot: sprite })` 跟随场景播放，或用 `bindPhaser` 接入自己的时钟。英文首页有[可直接复用的 DOM 绑定示例](README.md#apply-values-to-your-ui)。
+运行 `pnpm run pack:all`，在业务项目安装 `dist/packages/motionc-runtime-0.1.2.tgz` 即可使用独立播放器 `@motionc/runtime`。Phaser 项目可一起安装同目录的 `motionc-phaser-0.1.2.tgz`，用 `play(scene, clip, { dot: sprite })` 跟随场景播放，或用 `bindPhaser` 接入自己的时钟。英文首页有[可直接复用的 DOM 绑定示例](README.md#apply-values-to-your-ui)。
 
 ```js
 import { createSampler } from "@motionc/runtime";

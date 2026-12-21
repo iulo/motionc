@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { createColumnSampler, createSampler } from "@motionc/runtime";
-import { bindPhaser, play } from "../dist/index.js";
+import { bindPhaser, play, relativeTransform } from "../dist/index.js";
 
 function clip(mask, loop = false) {
   const ids = Array.from({ length: 7 }, (_, i) => i).filter(
@@ -146,5 +146,61 @@ test("loop and detach on scene, object or manual teardown", () => {
     assert.deepEqual(events.eventNames(), []);
     assert.deepEqual(dot.eventNames(), []);
     p.destroy();
+  }
+});
+
+test("relative pivot stays anchored with nonuniform scale and reverse seeks", () => {
+  const c = clip(63);
+  const dot = Object.assign(sprite(), {
+    x: 40,
+    y: 60,
+    scaleX: 2,
+    scaleY: 3,
+    angle: 90,
+  });
+  const apply = bindPhaser(
+    c,
+    { dot },
+    {
+      transforms: { dot: relativeTransform({ pivot: [5, -4], unit: 2 }) },
+    },
+  );
+  const sample = createSampler(c);
+  for (const time of [100, 0, 50, 75, 0]) {
+    apply(time);
+    const v = sample(time)[0].values;
+    const a = (dot.angle * Math.PI) / 180;
+    assert.equal(dot.angle, 90 + v.rotation);
+    assert.equal(dot.scaleX, 2 * v.scaleX);
+    assert.equal(dot.scaleY, 3 * v.scaleY);
+    const x =
+      dot.x + 5 * dot.scaleX * Math.cos(a) + 4 * dot.scaleY * Math.sin(a);
+    const y =
+      dot.y + 5 * dot.scaleX * Math.sin(a) - 4 * dot.scaleY * Math.cos(a);
+    assert.ok(Math.abs(x - (52 + v.x * 2)) < 1e-10);
+    assert.ok(Math.abs(y - (70 + v.y * 2)) < 1e-10);
+  }
+});
+
+test("a horizontal reveal crops source pixels without stretching", () => {
+  const c = clip(4);
+  c[5][0] = [-1, 0.5, 2];
+  const dot = sprite();
+  const options = {
+    transforms: { dot: relativeTransform({ crop: [2, 3, 60, 8] }) },
+  };
+  assert.throws(() => bindPhaser(c, { dot }, options), /crop/);
+  dot.setCrop = (...rect) => {
+    dot.rect = rect;
+  };
+  const apply = bindPhaser(c, { dot }, options);
+  for (const [t, width] of [
+    [100, 60],
+    [50, 30],
+    [0, 0],
+  ]) {
+    apply(t);
+    assert.deepEqual(dot.rect, [2, 3, width, 8]);
+    assert.equal(dot.scaleX, 1);
   }
 });
