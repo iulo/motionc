@@ -6,7 +6,8 @@
 
 * Balanced builds can shorten decimals when compression improves. Local error limits can reach 0.1 units or degrees and 0.001 scale or opacity. Rebuild older balanced clips from source before verifying with this version.
 
-* Reuse Bézier predictions for small forward steps in balanced playback. For history-independent sampling use `exact`.
+* Use shared 64-point Bézier tables to seed balanced playback independently of seek history.
+* Resolve easing functions during setup and skip tracks that remain before their first key or after their last key.
 * Runtime builds now default to balanced precision. Choose `--precision exact` for strict numeric parity. Unmarked clips retain exact playback.
 
 ## [0.3.0](https://github.com/iulo/motionc/compare/v0.2.0...v0.3.0) (2026-12-21)

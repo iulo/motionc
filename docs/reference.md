@@ -97,14 +97,9 @@ argument of `bindUI`, `bindTimeline` or `compileCapture(input, expected, options
   and verification time. Parent transforms and rasterization can amplify
   small local differences. Pixel equality is not guaranteed.
 
-  The player tries Newton iteration with bisection for difficult curves.
-  Within a segment, forward steps of up to 8% of its duration can reuse
-  the last solution and inverse slope to predict the next starting point.
-  Each sampler keeps this state per clock. Holds, segment changes and
-  bisection clear it. Backward or larger steps use a fresh prediction.
-  The same time reached through different seeks can produce slightly
-  different floating-point values within the budget. Select `exact` for
-  repeatable values independent of playback history.
+  The player uses a 64-point table to start Newton iteration for each
+  cubic Bézier. Sampling a time no longer depends on earlier seeks.
+  Choose `exact` to retain the original key values and reference solver results.
 
 Both preserve timestamps, ties, curve definitions, frame indices and events.
 Use `clipPrecision(clip)` or `motionc analyze clip.json` to check the effective mode.
@@ -150,10 +145,24 @@ Use one sampler per playback instance. It looks up keys directly in shared
 arrays and reuses a buffer and pose objects. Consume results synchronously.
 Copy a pose if you retain it across calls.
 
-Both modes precompute three coefficients per Bézier curve. Newton iteration
-starts with a half-step correction. Balanced playback accepts a small
-correction on a sufficiently steep curve and otherwise uses 28 bisections.
-Exact playback verifies two adjacent dyadic cells around the predicted root
+At setup the column sampler resolves easing functions and sorts clocks by
+their first key. A single track reads its values directly. Tracks sharing
+a clock reuse one interval lookup and one eased fraction. If two samples
+both precede the first key or both fall at or beyond the last key, the
+sampler retains the held value in its output buffer. A seek across the
+entire interval still updates that value. Treat the returned buffer as
+read-only.
+
+Both modes precompute three coefficients per Bézier curve. Balanced playback
+interpolates a starting parameter from 64 equally spaced progress samples.
+Each interior entry uses 12 bisections at setup. Newton iteration refines
+the estimate and falls back to 28 bisections if needed. Curves with the
+same pair of x controls share a 256-byte Float32 table. The runtime caches
+up to 32 tables (8 KiB of data plus object overhead). Active samplers retain
+their tables even after eviction.
+
+Exact playback starts with a half-step correction and verifies two adjacent
+dyadic cells around the predicted root
 using the reference polynomial. It repeats the midpoint comparison, then
 finishes the reference search inside the selected cell. Uncertain bounds
 and failed predictions use all 56 reference subdivisions.

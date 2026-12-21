@@ -8,9 +8,21 @@ const enum Grid {
   AfterCoarse = 1 + Search.Total - Coarse,
 }
 
-// One prediction per clock. u = 1 disables reuse because progress cannot
-// advance past 1. slope stores the inverse derivative dt/du.
-export type Prediction = { u: number; t: number; slope: number };
+// Only x determines the inverse. Share seeds across clips, with at most
+// 8 KiB of table data retained by the cache. Live solvers keep their table.
+const seeds = new Map<string, Float32Array>();
+function inverseSeeds(x1: number, x2: number) {
+  const key = x1 + "," + x2;
+  let table = seeds.get(key);
+  if (!table) {
+    table = new Float32Array(64);
+    table[63] = 1;
+    for (let i = 1; i < 63; i++) table[i] = bisect(i / 63, x1, x2, 0, 1, 12);
+    if (seeds.size === 32) seeds.delete(seeds.keys().next().value!);
+    seeds.set(key, table);
+  }
+  return table;
+}
 
 export function prepare(curve: Curve, balanced = false) {
   if (curve === "linear") return null;
@@ -20,21 +32,21 @@ export function prepare(curve: Curve, balanced = false) {
     return (u: number) => stepProgress(u, count, carry);
   }
   const [x1, y1, x2, y2] = typeof curve === "string" ? presets[curve] : curve;
+  const table = balanced ? inverseSeeds(x1, x2) : undefined;
   // Horner coefficients only predict t. Keep the reference operation order
   // for the final y and every comparison that decides an exact interval.
   const a = 1 + 3 * (x1 - x2),
     b = 3 * x2 - 6 * x1,
     c = 3 * x1;
-  return (u: number, g: Prediction) => {
-    if (u === 0 || u === 1) {
-      g.u = 1;
-      return u;
-    }
-    // A positive step and inverse slope cannot predict below zero.
-    // Use the half-residual seed for cold starts and out-of-range guesses.
-    let t = 2;
-    if (balanced && u > g.u && u - g.u <= 0.08) t = g.t + (u - g.u) * g.slope;
-    if (t > 1) t = u + (u - ((a * u + b) * u + c) * u) * 0.5;
+  return (u: number) => {
+    if (u === 0 || u === 1) return u;
+    let t: number;
+    if (table) {
+      // Interpolate only the starting guess. Newton still solves x(t) = u.
+      const x = u * 63,
+        i = x | 0;
+      t = table[i] + (table[i + 1] - table[i]) * (x - i);
+    } else t = u + (u - ((a * u + b) * u + c) * u) * 0.5;
     for (let i = 0; i < 6; i++) {
       const slope = (3 * a * t + 2 * b) * t + c;
       // |x''| <= 12. With this slope floor a correction below 1e-8
@@ -42,15 +54,8 @@ export function prepare(curve: Curve, balanced = false) {
       if (slope < 1e-3) break;
       const delta = (((a * t + b) * t + c) * t - u) / slope;
       if (Math.abs(delta) < 1e-8) {
-        // Apply the final correction before caching or sampling. Returning
-        // the predictor itself can shift antialiased edges after a warm start.
         t -= delta;
-        if (balanced) {
-          g.u = u;
-          g.t = t;
-          g.slope = 1 / slope;
-          return cubic(t, y1, y2);
-        }
+        if (balanced) return cubic(t, y1, y2);
 
         // Center two adjacent dyadic cells on the corrected prediction.
         // Every earlier split except the center is outside or on the bounds.
@@ -80,7 +85,6 @@ export function prepare(curve: Curve, balanced = false) {
       t -= delta;
       if (!(t >= 0 && t <= 1)) break;
     }
-    g.u = 1;
     return cubic(bisect(u, x1, x2, 0, 1, balanced ? 28 : Search.Total), y1, y2);
   };
 }

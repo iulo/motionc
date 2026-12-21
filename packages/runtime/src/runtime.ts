@@ -1,6 +1,6 @@
 // Runtime entry. Only imports arithmetic and constants, never the compiler.
 import { clipTime, mix, props, type Prop } from "./timing.js";
-import { prepare, type Prediction } from "./bezier.js";
+import { prepare } from "./bezier.js";
 import type { Curve } from "./timing.js";
 
 export type ClipEvent = { name: string; time: number };
@@ -50,74 +50,88 @@ export function trackIndex(clip: RuntimeClip, binding: string, prop: Prop) {
   return -1;
 }
 
-type Group = Prediction & {
+type Column = { id: number; values: number[] };
+type Group = Column & {
   times: number[];
-  easing: number[];
-  columns: number[][];
-  ids: number[];
+  solvers: ReturnType<typeof prepare>[];
+  start: number;
+  end: number;
   cursor: number;
+  extra?: Column[];
 };
 
-function group(times: number[], easing: number[]): Group {
+function group(
+  id: number,
+  times: number[],
+  values: number[],
+  solvers: Group["solvers"],
+): Group {
   return {
+    id,
     times,
-    easing,
-    columns: [],
-    ids: [],
+    values,
+    solvers,
+    start: times[0],
+    end: times[times.length - 1],
     cursor: 0,
-    u: 1,
-    t: 0,
-    slope: 0,
   };
 }
 
-// One interval lookup and eased fraction for all columns on this clock.
-function evaluate(
-  g: Group,
-  curves: ReturnType<typeof prepare>[],
-  t: number,
-  out: Float64Array,
-) {
-  const times = g.times,
-    last = times.length - 1;
+// Called only when the cursor misses. At tied times the last key wins.
+function locate(times: number[], left: number, t: number) {
+  let right = times.length - 1;
+  if (left + 2 <= right && times[left + 1] <= t && t < times[left + 2])
+    return left + 1;
+  left = 0;
+  while (right - left > 1) {
+    const mid = left + ((right - left) >>> 1);
+    if (times[mid] <= t) left = mid;
+    else right = mid;
+  }
+  return left;
+}
+
+function evaluateShared(g: Group, t: number, out: Float64Array) {
+  const { times, values } = g;
   let left = g.cursor,
-    right = last,
+    right = times.length - 1,
     progress = 0;
-  if (t < times[0]) {
-    left = right = 0;
-    g.u = 1;
-  } else if (t >= times[last]) {
-    left = last;
-    g.u = 1;
-  } else {
-    if (!(times[left] <= t && t < times[left + 1])) {
-      // Try the next interval, then find the last key <= t, including ties.
-      if (left + 2 <= last && times[left + 1] <= t && t < times[left + 2])
-        left++;
-      else {
-        left = 0;
-        while (right - left > 1) {
-          const mid = left + ((right - left) >>> 1);
-          if (times[mid] <= t) left = mid;
-          else right = mid;
-        }
-      }
-      g.cursor = left;
-      g.u = 1;
-    }
+  if (t < g.start) left = right = 0;
+  else if (t >= g.end) left = right;
+  else {
+    if (!(times[left] <= t && t < times[left + 1]))
+      g.cursor = left = locate(times, left, t);
     right = left + 1;
-    if (g.columns.length !== 1 || g.columns[0][left] !== g.columns[0][right]) {
-      const u = (t - times[left]) / (times[right] - times[left]);
-      const solve = curves[g.easing[left]];
-      progress = solve ? solve(u, g) : u;
-    }
+    const u = (t - times[left]) / (times[right] - times[left]),
+      solve = g.solvers[left];
+    progress = solve ? solve(u) : u;
   }
-  for (let i = 0; i < g.columns.length; i++) {
-    const values = g.columns[i],
-      a = values[left],
-      b = values[right];
-    out[g.ids[i]] = a === b ? a : mix(a, b, progress);
+  const a = values[left],
+    b = values[right];
+  out[g.id] = a === b ? a : mix(a, b, progress);
+  const extra = g.extra!;
+  for (let i = 0; i < extra.length; i++) {
+    const col = extra[i],
+      v = col.values[left],
+      w = col.values[right];
+    out[col.id] = v === w ? v : mix(v, w, progress);
   }
+}
+
+// A single column can return immediately on held and constant segments.
+function single(g: Group, t: number) {
+  const v = g.values;
+  if (t < g.start) return v[0];
+  if (t >= g.end) return v[v.length - 1];
+  const times = g.times;
+  let i = g.cursor;
+  if (!(times[i] <= t && t < times[i + 1])) g.cursor = i = locate(times, i, t);
+  const a = v[i],
+    b = v[i + 1];
+  if (a === b) return a;
+  const u = (t - times[i]) / (times[i + 1] - times[i]),
+    solve = g.solvers[i];
+  return mix(a, b, solve ? solve(u) : u);
 }
 
 // Direct access for components that consume just one track.
@@ -130,11 +144,13 @@ export function createTrackReader(clip: RuntimeClip, index: number) {
   const times = ts[a],
     values = vs[b],
     easing = es[c];
-  const g = group(times, easing),
-    scratch = new Float64Array(1);
-  g.columns.push(values);
-  g.ids.push(0);
   const curves = cs.map((c) => prepare(c, clip[9] === "b"));
+  const g = group(
+    0,
+    times,
+    values,
+    easing.map((i) => curves[i]),
+  );
   type Entry = readonly [number, number, Readonly<Curve>];
   const keys = new Map<number, Entry>();
   return {
@@ -154,8 +170,7 @@ export function createTrackReader(clip: RuntimeClip, index: number) {
       return key;
     },
     sample(time: number) {
-      evaluate(g, curves, clipTime(Math.abs(d), d < 0, time), scratch);
-      return scratch[0];
+      return single(g, clipTime(Math.abs(d), d < 0, time));
     },
   };
 }
@@ -169,25 +184,46 @@ export function createColumnSampler(clip: RuntimeClip) {
   const [, d, , tracks, times, values, easings, cs] = clip;
   const curves = cs.map((c) => prepare(c, clip[9] === "b")),
     duration = Math.abs(d);
+  const solvers = easings.map((es) => es.map((i) => curves[i]));
   const clocks = new Map<string, Group>(),
-    groups: Group[] = [];
+    singles: Group[] = [],
+    shared: Group[] = [];
   for (let i = 0; i < tracks.length; i++) {
     const [a, b, c] = tracks[i],
       key = a + "/" + c;
-    let g = clocks.get(key);
-    if (!g) {
-      g = group(times[a], easings[c]);
-      clocks.set(key, g);
-      groups.push(g);
+    const g = clocks.get(key);
+    if (g) (g.extra ??= []).push({ id: i, values: values[b] });
+    else {
+      const first = group(i, times[a], values[b], solvers[c]);
+      clocks.set(key, first);
     }
-    g.columns.push(values[b]);
-    g.ids.push(i);
   }
+  for (const g of clocks.values()) (g.extra ? shared : singles).push(g);
+  const byStart = (a: Group, b: Group) => a.start - b.start;
+  singles.sort(byStart);
+  shared.sort(byStart);
   const scratch = new Float64Array(tracks.length);
+  // NaN forces a full write on the first sample and after a failed mix.
+  let previous = NaN;
   return function sample(time: number) {
     const t = clipTime(duration, d < 0, time);
-    for (let i = 0; i < groups.length; i++)
-      evaluate(groups[i], curves, t, scratch);
+    const lo = Math.min(previous, t),
+      hi = Math.max(previous, t);
+    previous = NaN;
+    for (let i = 0; i < singles.length; i++) {
+      const g = singles[i];
+      // Keep a held value only if both samples are on the same side.
+      if (hi < g.start) break;
+      if (lo >= g.end) continue;
+      scratch[g.id] = single(g, t);
+    }
+    for (let i = 0; i < shared.length; i++) {
+      const g = shared[i];
+      if (hi < g.start) break;
+      if (lo >= g.end) continue;
+      evaluateShared(g, t, scratch);
+    }
+    previous = t;
     return scratch;
   };
 }

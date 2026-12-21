@@ -9,7 +9,6 @@ test("exact preserves reference ties on both sides of dyadic cell centers", () =
   for (const x of [0, 0.125, 0.5, 0.875, 1]) {
     const curve: [number, number, number, number] = [x, -1, 1 - x, 2];
     const solve = prepare(curve)!;
-    const clock = { u: 1, t: 0, slope: 0 };
     for (const depth of [43, 46]) {
       const grid = 2 ** depth;
       for (const center of [0, 0.25, 0.5, 0.75, 1])
@@ -18,7 +17,7 @@ test("exact preserves reference ties on both sides of dyadic cell centers", () =
           if (t < 0 || t > 1) continue;
           const u = cubic(t, x, 1 - x);
           for (const v of [u - Number.EPSILON, u, u + Number.EPSILON])
-            if (v >= 0 && v <= 1) assert.equal(solve(v, clock), ease(curve, v));
+            if (v >= 0 && v <= 1) assert.equal(solve(v), ease(curve, v));
         }
     }
   }
@@ -30,49 +29,39 @@ test("balanced keeps the parameter budget around flat slopes and endpoints", () 
     for (const x2 of [0, 1e-8, 0.58, 1 - 1e-8, 1]) {
       const curve: [number, number, number, number] = [x1, 1 / 3, x2, 2 / 3];
       const solve = prepare(curve, true)!;
-      const clock = { u: 1, t: 0, slope: 0 };
-      assert.equal(solve(0, clock), 0);
-      assert.equal(solve(1, clock), 1);
+      assert.equal(solve(0), 0);
+      assert.equal(solve(1), 1);
       for (let i = 1; i <= 54; i++) {
         const h = 2 ** -i;
         for (const u of [h, 1 - h, 0.5 - h, 0.5 + h])
-          assert.ok(Math.abs(solve(u, clock) - ease(curve, u)) <= 1e-7);
+          assert.ok(Math.abs(solve(u) - ease(curve, u)) <= 1e-7);
       }
     }
 });
 
-test("only balanced predicts small forward steps and discards failed seeds", () => {
-  const solve = prepare("ease", true)!;
-  const exact = prepare("ease")!;
-  const fresh = () => ({ u: 1, t: 0, slope: 0 });
-  const g = fresh();
-  solve(0.3, g);
-  assert.equal(g.u, 0.3);
-  assert.ok(g.slope > 0);
-  assert.ok(Math.abs(solve(0.31, g) - ease("ease", 0.31)) < 1e-7);
-  for (const u of [0.31, 0.28, 0.65, 0.05, 0.9, 1, 0]) {
-    assert.equal(solve(u, g), solve(u, fresh()));
-  }
-  // A positive step can extrapolate past the end on nearly flat curves.
-  const overshoot = { u: 0.2, t: 0.9, slope: 100 };
-  assert.equal(solve(0.21, overshoot), solve(0.21, fresh()));
-  const flat = prepare([1, 0, 0, 1], true)!;
-  flat(0.5, g);
-  assert.equal(g.u, 1);
-  const state = fresh();
-  for (let i = 1; i < 100; i++) {
-    const u = i / 100;
-    assert.equal(exact(u, state), ease("ease", u));
-    assert.equal(state.u, 1);
+test("balanced shares x seeds without mixing y values or playback history", () => {
+  const up = prepare("ease", true)!;
+  const curve: [number, number, number, number] = [0.25, -2, 0.25, 3];
+  const over = prepare(curve, true)!;
+  const points = Array.from({ length: 64 }, (_, i) => i / 63);
+  const expected = points.map(up);
+  // Evict the shared seed table while both original solvers are live.
+  for (let i = 0; i < 40; i++) prepare([i / 40, 0, 1, 1], true);
+  const fresh = prepare("ease", true)!;
+  for (let i = 63; i >= 0; i--) {
+    const u = points[i];
+    assert.ok(Math.abs(over(u) - ease(curve, u)) < 1e-7);
+    assert.ok(Math.abs(up(u) - ease("ease", u)) < 1e-7);
+    assert.equal(up(u), expected[i]);
+    assert.equal(fresh(u), expected[i]);
   }
 });
 
-test("warm starts apply the last correction before rendering the spin curve", () => {
+test("balanced applies the last correction before rendering the spin curve", () => {
   const curve: [number, number, number, number] = [0.5, 0, 0.5, 1];
   const solve = prepare(curve, true)!;
-  const clock = { u: 1, t: 0, slope: 0 };
   for (let i = 0; i <= 120; i++) {
     const u = i / 120;
-    assert.ok(Math.abs(solve(u, clock) - ease(curve, u)) < 1e-12);
+    assert.ok(Math.abs(solve(u) - ease(curve, u)) < 1e-12);
   }
 });
