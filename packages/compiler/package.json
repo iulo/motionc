@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@motionc/runtime": "workspace:*",
+    "fflate": "0.8.2",
     "zod": "4.1.12"
   },
   "repository": {

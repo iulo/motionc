@@ -81,12 +81,22 @@ Both are exported from `@motionc/runtime`.
 argument of `bindUI`, `bindTimeline` or `compileCapture(input, expected, options)`.
 
 - **exact** keeps imported numbers and uses the reference-equivalent sampler.
-- **balanced** rounds position and rotation to two decimal places and scale
-  and opacity to four. Shared tracks use the finer precision. The compiler
-  budgets 0.01 position units or degrees and 0.0001 scale or opacity per
-  segment, accounting for curve overshoot and solver error. If any segment
-  exceeds the budget the entire clip uses exact. These are local property
-  budgets. Parent transforms and rendering can amplify screen differences.
+- **balanced** first rounds position and rotation to two decimal places
+  and scale and opacity to four. If a segment cannot meet the corresponding
+  local error budget (0.01 units or degrees, 0.0001 scale or opacity),
+  including overshoot and solver error, the entire clip uses exact.
+  The compiler also tries one fewer decimal place per property family
+  (budgets of 0.1 and 0.001). Shared tracks use the finer requirement.
+  A track keeps its finer values if the shorter version exceeds its budget
+  or merges adjacent values that were distinct at the finer precision.
+
+  The compiler compares up to four complete encodings. Shorter decimals
+  must reduce the DEFLATE score (fflate level 9) without increasing raw
+  JSON bytes relative to the initial rounding. Actual transfer savings
+  depend on the compressor and bundling. This search runs only at build
+  and verification time. Parent transforms and rasterization can amplify
+  small local differences. Pixel equality is not guaranteed.
+
   The player tries Newton iteration with bisection for difficult curves.
   Within a segment, forward steps of up to 8% of its duration can reuse
   the last solution and inverse slope to predict the next starting point.

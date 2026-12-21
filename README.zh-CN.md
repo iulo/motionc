@@ -102,7 +102,7 @@ npx motionc build fade.source.json --target runtime -o fade.json
 npx motionc verify fade.source.json fade.json
 ```
 
-当前源码中，生成运行时 JSON 的 build、bind 和 capture 默认使用 `balanced`，在误差预算内精简数值并加速缓动求解。需要保留原始数值和严格采样时加 `--precision exact`。请保留源文件，方便重新编译。详见[精度说明](docs/reference.md#precision)。
+当前源码中，生成运行时 JSON 的 build、bind 和 capture 默认使用 `balanced`，在局部误差预算内尝试更短的小数，压缩收益达标才采用。播放器会加速缓动求解，渲染像素可能有差异。需要保留原始数值和严格采样时加 `--precision exact`。请保留源文件，方便重新编译。详见[精度说明](docs/reference.md#precision)。
 
 导入生成的 `fade.json`，给 `bindSampler` 传入 `notice(v) { notice.style.opacity = String(v.opacity); }` 这一个回调即可。绑定名取自 `@keyframes` 后面的名字。每次导入一个动画，变换需按 `translate(...) rotate(...) scale(...)` 的顺序写全。[支持的 CSS 写法](docs/reference.md#accepted-source-profiles)
 

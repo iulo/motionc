@@ -258,8 +258,8 @@ byId("measure").onclick = () => {
     clipPrecision(clips[name].runtime) === "exact"
       ? 0
       : ["x", "y", "rotation"].includes(prop)
-        ? 0.01
-        : 0.0001;
+        ? 0.1
+        : 0.001;
   // Check each value before timing so errors cannot cancel in a checksum.
   for (let i = 0; i < reps; i++) {
     const ms = (i * 1000) / 60;

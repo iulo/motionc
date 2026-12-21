@@ -23,32 +23,63 @@ function safe(a: Key, b: Key, from: number, to: number, limit: number) {
   );
 }
 
-export function balance(ir: IR): IR | null {
-  // Shared tracks must meet the strictest consumer's budget.
+function project(keys: Key[], digits: number): Key[] | null {
+  const limit = 10 ** -digits;
+  const row: Key[] = [];
+  for (const [j, key] of keys.entries()) {
+    const [time, value, curve] = key;
+    const rounded = Number(value.toFixed(digits));
+    if (Math.abs(value - rounded) > limit) return null;
+    if (
+      j &&
+      keys[j - 1][0] < time &&
+      !safe(keys[j - 1], key, row[j - 1][1], rounded, limit)
+    )
+      return null;
+    row.push([time, rounded, curve]);
+  }
+  return row;
+}
+
+// First require the original balanced solver budget. Only then consider
+// shorter decimals. Never erase a transition preserved by the finer row.
+export function* projections(ir: IR): Generator<IR> {
   const digits = ir.tracks.map(() => 2);
   for (const { channels } of ir.layers)
     for (const prop of ["opacity", "scaleX", "scaleY"] as const) {
       const i = channels[prop];
       if (i !== undefined) digits[i] = 4;
     }
-  const tracks: Key[][] = [];
+  const fine: Key[][] = [];
+  const compact: Key[][] = [];
+  const changed = new Set<number>();
   for (const [i, keys] of ir.tracks.entries()) {
-    const limit = 10 ** -digits[i];
-    const row: Key[] = [];
-    for (const [j, key] of keys.entries()) {
-      const [time, value, curve] = key;
-      // Frame values are validated safe integers and always held.
-      const rounded = Number(value.toFixed(digits[i]));
-      if (Math.abs(value - rounded) > limit) return null;
-      if (
-        j &&
-        keys[j - 1][0] < time &&
-        !safe(keys[j - 1], key, row[j - 1][1], rounded, limit)
+    const d = digits[i];
+    // Validated integer frame indices survive both projections unchanged.
+    const row = project(keys, d);
+    if (!row) return;
+    fine.push(row);
+    const shorter = project(keys, d - 1);
+    if (
+      shorter &&
+      shorter.some((k, j) => k[1] !== row[j][1]) &&
+      !shorter.some(
+        (k, j) =>
+          j > 0 && k[1] === shorter[j - 1][1] && row[j][1] !== row[j - 1][1],
       )
-        return null;
-      row.push([time, rounded, curve]);
-    }
-    tracks.push(row);
+    ) {
+      changed.add(d);
+      compact.push(shorter);
+    } else compact.push(row);
   }
-  return { ...ir, tracks };
+  yield { ...ir, tracks: fine };
+  // At most four full clips, including mixed precision when both families
+  // change. Ranking and column sharing can affect compression in either direction.
+  if (changed.size === 2)
+    for (const d of changed)
+      yield {
+        ...ir,
+        tracks: fine.map((row, i) => (digits[i] === d ? compact[i] : row)),
+      };
+  if (changed.size) yield { ...ir, tracks: compact };
 }

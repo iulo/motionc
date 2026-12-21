@@ -2,7 +2,8 @@ import { z } from "zod";
 import { parseIR, props, curve, type IR, type Key } from "./ir.js";
 import { shareTracks } from "./optimize.js";
 import { verifyExact } from "./verify.js";
-import { balance } from "./precision.js";
+import { deflateSync, strToU8 } from "fflate";
+import { projections } from "./precision.js";
 import type { Precision, RuntimeClip, RuntimeLayer } from "@motionc/runtime";
 
 function pool<T>() {
@@ -55,8 +56,47 @@ export function buildRuntime(
   if (precision !== "exact" && precision !== "balanced")
     throw Error("invalid precision");
   const original = shareTracks(source);
-  const projected = precision === "balanced" ? balance(original) : null;
-  const ir = projected ? shareTracks(projected) : original;
+  const selected = precision === "balanced" ? selectBalanced(original) : null;
+  const clip = selected?.clip ?? encode(original, false);
+  const check = verifyExact(
+    selected?.timeline ?? source,
+    expandRuntime(JSON.parse(JSON.stringify(clip))),
+  );
+  if (!check.ok) throw Error("runtime mismatch at " + check.mismatch);
+  return clip;
+}
+
+// Score the actual wire representation, including indices and shared columns.
+// The gzip wrapper is fixed length. Pin a portable DEFLATE implementation
+// to keep compilation and verification deterministic across hosts.
+function selectBalanced(original: IR) {
+  let best: { timeline: IR; clip: RuntimeClip } | null = null;
+  let baselineBytes = Infinity;
+  let bestSize: number | undefined;
+  for (const timeline of projections(original)) {
+    const clip = encode(shareTracks(timeline), true);
+    if (!best) {
+      best = { timeline, clip };
+      continue;
+    }
+    const size = (bytes: Uint8Array) => deflateSync(bytes, { level: 9 }).length;
+    if (bestSize === undefined) {
+      const first = strToU8(JSON.stringify(best.clip));
+      baselineBytes = first.length;
+      bestSize = size(first);
+    }
+    const bytes = strToU8(JSON.stringify(clip));
+    if (bytes.length > baselineBytes) continue;
+    const compressed = size(bytes);
+    if (compressed < bestSize) {
+      bestSize = compressed;
+      best = { timeline, clip };
+    }
+  }
+  return best;
+}
+
+function encode(ir: IR, balanced: boolean): RuntimeClip {
   const times = pool<number[]>(),
     values = pool<number[]>(),
     easings = pool<number[]>(),
@@ -101,13 +141,8 @@ export function buildRuntime(
     easings.data,
     curves.data,
   ];
-  if (ir.events.length || projected) clip[8] = ir.events;
-  if (projected) clip[9] = "b";
-  const check = verifyExact(
-    projected ?? source,
-    expandRuntime(JSON.parse(JSON.stringify(clip))),
-  );
-  if (!check.ok) throw Error("runtime mismatch at " + check.mismatch);
+  if (ir.events.length || balanced) clip[8] = ir.events;
+  if (balanced) clip[9] = "b";
   return clip;
 }
 
@@ -179,7 +214,7 @@ export function expandRuntime(input: unknown): IR {
 
 /** Compare decoded keys to the deterministic balanced projection. */
 export function verifyBalanced(source: IR, candidate: IR) {
-  const expected = balance(shareTracks(source));
+  const expected = selectBalanced(shareTracks(source))?.timeline;
   const result = expected
     ? verifyExact(expected, candidate)
     : { ok: false, mismatch: "precision" };

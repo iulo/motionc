@@ -110,7 +110,8 @@ npx motionc verify fade.source.json fade.json
 ```
 
 In this checkout, runtime builds, binding and capture default to `balanced`.
-The compiler rounds channel values within a budget and the player uses a
+The compiler tries shorter decimals within local error limits when they improve
+compression. Rendered pixels can differ. The player uses a
 faster Bézier solver. Use `--precision exact` for original values and strict
 sampling. Keep the source for rebuilding. See [precision](docs/reference.md#precision).
 

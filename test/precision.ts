@@ -56,10 +56,10 @@ test("balanced projects shared columns once and retains bindings, cues, ties and
   const decoded = expandRuntime(JSON.parse(JSON.stringify(clip)));
   assert.deepEqual(decoded.events, ir.events);
   assert.deepEqual(decoded.tracks[2], ir.tracks[2]);
-  assert.deepEqual(decoded.tracks[0][1], [91.987654, 50.01, "linear"]);
+  assert.deepEqual(decoded.tracks[0][1], [91.987654, 50, "linear"]);
   assert.deepEqual(decoded.tracks[1][2], [
     33.333333,
-    0.2346,
+    0.235,
     ["steps", 4, "start"],
   ]);
   assert.ok(verifyBalanced(ir, decoded).ok);
@@ -115,8 +115,8 @@ function compare(source: IR) {
           prop === "frame"
             ? 0
             : ["x", "y", "rotation"].includes(prop)
-              ? 0.01
-              : 0.0001;
+              ? 0.1
+              : 0.001;
         assert.ok(
           Math.abs(actual[j].values[prop]! - values[prop]!) <= limit,
           prop + " at " + t,
@@ -128,4 +128,72 @@ function compare(source: IR) {
 test("balanced samples stay within channel budgets on flat curves and public references", () => {
   compare(ir);
   for (const item of cases) compare(item.ir);
+});
+
+test("balanced preserves subtle transitions and rejects excessive overshoot", () => {
+  const source = parseIR({
+    ...ir,
+    layers: [
+      { id: "icon", binding: "icon", channels: { x: 0, y: 1, opacity: 2 } },
+    ],
+    tracks: [
+      [
+        [0, 0.01, "linear"],
+        [100, 0.02, "linear"],
+      ],
+      [
+        [0, 0.04, [0.5, 3, 0.5, -2]],
+        [100, 1.04, "linear"],
+      ],
+      [
+        [0, 0.0001, "linear"],
+        [100, 0.0002, "linear"],
+      ],
+    ],
+  });
+  const clip = buildRuntime(source);
+  assert.equal(clipPrecision(clip), "balanced");
+  assert.ok(verifyExact(source, expandRuntime(clip)).ok);
+  compare(source);
+});
+
+test("shortening a value cannot break a smaller shared column", () => {
+  const source = parseIR({
+    ...ir,
+    layers: [{ id: "a", binding: "a", channels: { x: 0, scaleX: 1 } }],
+    tracks: [
+      [
+        [0, 1.23, "linear"],
+        [100, 2.34, "linear"],
+      ],
+      [
+        [0, 1.23, "ease"],
+        [100, 2.34, "linear"],
+      ],
+    ],
+  });
+  const clip = buildRuntime(source);
+  assert.equal(clip[5].length, 1);
+  assert.ok(verifyExact(source, expandRuntime(clip)).ok);
+});
+
+test("balanced selects smaller wire data and still detects altered values", () => {
+  const source = parseIR({
+    ...ir,
+    layers: [{ id: "a", binding: "a", channels: { x: 0, opacity: 1 } }],
+    tracks: [
+      Array.from({ length: 100 }, (_, i) => [i, i + 0.1234, "linear"]),
+      Array.from({ length: 100 }, (_, i) => [i, i / 100 + 0.004321, "linear"]),
+    ],
+  });
+  const clip = buildRuntime(source);
+  assert.equal(clipPrecision(clip), "balanced");
+  const decoded = expandRuntime(clip);
+  assert.ok(verifyBalanced(source, decoded).ok);
+  assert.equal(decoded.tracks[0][0][1], 0.12);
+  assert.equal(decoded.tracks[1][0][1], 0.004);
+  const altered = structuredClone(decoded);
+  altered.tracks[0][0][1] += 0.001;
+  assert.equal(verifyBalanced(source, altered).ok, false);
+  compare(source);
 });
