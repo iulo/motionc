@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { pack } from "./pack.js";
-import { buildRuntime, expandRuntime, verifyExact } from "@motionc/core";
+import { buildRuntime, expandRuntime, verifyExact } from "@motionc/compiler";
 
 const id = z.string().min(1);
 const envelope = z.strictObject({

@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@motionc/runtime": "workspace:*",
-    "@motionc/core": "workspace:*",
+    "@motionc/compiler": "workspace:*",
     "@motionc/figma": "workspace:*",
     "zod": "4.1.12"
   },

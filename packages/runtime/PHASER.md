@@ -1,15 +1,9 @@
-# @motionc/phaser
+# @motionc/runtime/phaser
 
-Drive existing Phaser objects with a compiled motionc `mc` clip. The adapter
-depends only on `@motionc/runtime`. Your application supplies Phaser. For
-local preview builds install both matching archives together.
-
-```sh
-npm install ./motionc-runtime-0.2.0.tgz ./motionc-phaser-0.2.0.tgz
-```
+Install `@motionc/runtime`. Your application supplies Phaser. The adapter works with existing game objects.
 
 ```ts
-import { play, bindPhaser } from "@motionc/phaser";
+import { play, bindPhaser } from "@motionc/runtime/phaser";
 
 // In Scene.create(), after loading the clip and texture.
 const clip = this.cache.json.get("pulse");
@@ -45,7 +39,7 @@ Use the manual API to scrub freely. The application owns clip events.
 
 ## Relative transforms
 
-Import `relativeTransform` from `@motionc/phaser`. Use
+Import `relativeTransform` from `@motionc/runtime/phaser`. Use
 `{ transforms: { dot: relativeTransform({ unit: 2, pivot: [6, 4] }) } }` in the options to
 interpret position as offsets from the starting position, scale as factors
 and rotation as an offset in degrees. Bind after layout. Each seek uses the
@@ -65,7 +59,7 @@ For existing numeric key arrays, import these helpers directly. No Scene
 clock, extra Phaser copy or conversion to a compiled clip is required.
 
 ```js
-import { applyTracks, bindImageTracks } from "@motionc/phaser";
+import { applyTracks, bindImageTracks } from "@motionc/runtime/phaser";
 
 const tracks = { x: [[0, 0, "out"], [250, 16]], alpha: [[0, 0], [250, 1]] };
 const draw = bindImageTracks(icon, tracks); // bind once with origin (0, 0)

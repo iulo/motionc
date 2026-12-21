@@ -1,7 +1,7 @@
 import type { DemoClips } from "./demo.ts";
 import type { Prop } from "@motionc/runtime";
-import type { IR } from "@motionc/core";
-import { sample } from "@motionc/core/sample";
+import type { IR } from "@motionc/compiler";
+import { sample } from "@motionc/compiler/sample";
 import { createSampler } from "@motionc/runtime";
 
 type Reader = ReturnType<typeof createSampler>;

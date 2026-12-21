@@ -102,17 +102,19 @@ npx motionc verify fade.source.json fade.json --exact
 
 ### 接到 Phaser
 
-在 Phaser 项目中运行 `npm install @motionc/phaser`。把同一份 `cart.json` 预加载为 `cart`，再传入场景中已有的三个对象。
+在 Phaser 项目中运行 `npm install @motionc/runtime`。把同一份 `cart.json` 预加载为 `cart`，再传入场景中已有的三个对象。
 
 ```js
-import { play } from "@motionc/phaser";
+import { play } from "@motionc/runtime/phaser";
 
 // 在 Scene 中使用，先加载动画并创建好对象。
 const clip = this.cache.json.get("cart");
 const player = play(this, clip, { bagIcon, quantity, notice });
 ```
 
-播放器跟随场景时钟更新。如果要保留对象原来的位置，在此基础上做偏移，使用[相对变换](packages/phaser/README.md)。
+播放器跟随场景时钟更新。如果要保留对象原来的位置，在此基础上做偏移，使用[相对变换](packages/runtime/PHASER.md)。
+
+使用 Vite 时，可以把 `@motionc/compiler` 装为开发依赖，通过 [Vite 插件](packages/compiler/README.md) 自动编译 `*.motion.json` 时间轴。上面的购物袋示例已经编译好了，直接播放即可。
 
 ### 让编程助手接入
 

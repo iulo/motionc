@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { PNG } from "pngjs";
-import { sample, verifyExact, expandRuntime } from "@motionc/core";
+import { sample, verifyExact, expandRuntime } from "@motionc/compiler";
 import { createSampler } from "@motionc/runtime";
 import { cases } from "./cases.ts";
 

@@ -194,7 +194,7 @@ function apply(sprite, elapsedMs) {
 }
 ```
 
-For a build plugin, `buildTrackModule(ir, "indexed")` includes the timeline. To compile host data directly, use `emitTrackModule({dot: {x: keys}}, "indexed")` or `emitTrackList([keys], "indexed")` from `@motionc/core`. Those two functions return ES module source with only a default export. Omit the layout argument for ordinary key tuples. Keys are `[timeMs, value]` or `[timeMs, value, easing]` in nondecreasing, nonnegative time order. Integer deltas can be packed with easing indices and decoded once at import. Fractional or unsafe times use literals. The compiler compares source lengths, so measure your final compressed bundle separately.
+For a build plugin, `buildTrackModule(ir, "indexed")` includes the timeline. To compile host data directly, use `emitTrackModule({dot: {x: keys}}, "indexed")` or `emitTrackList([keys], "indexed")` from `@motionc/compiler`. Those two functions return ES module source with only a default export. Omit the layout argument for ordinary key tuples. Keys are `[timeMs, value]` or `[timeMs, value, easing]` in nondecreasing, nonnegative time order. Integer deltas can be packed with easing indices and decoded once at import. Fractional or unsafe times use literals. The compiler compares source lengths, so measure your final compressed bundle separately.
 
 With custom data supply a blend function `(from, to, easing, progress) => number` that understands your easing labels and handles `null` for omitted easing. Equal values skip blending. Use `prepareBezier12(x1, y1, x2, y2)` from `@motionc/runtime` only to match a host that performs twelve midpoint bisections and evaluates the final interval midpoint. Create it once per curve. Its table costs 4,098 bytes per curve plus object overhead. Standard motionc interpolation retains its own higher precision.
 
@@ -344,11 +344,11 @@ const loaded = parseIR(JSON.parse(build(compact)))
 console.log(sample(loaded, 640), sample(loaded, 100))
 ```
 
-Core uses Zod for runtime validation, no Node APIs or DOM. Pass parsed IR to sample. For compiled mc clips, use [@motionc/phaser](../packages/phaser/README.md). For raw IR only, see examples/phaser.ts. In a scene call applyPose(clip, elapsedMs, new Map([['dot', sprite]])) with a local timeline clock. Sprite origin, parent space and texture frames are the caller's responsibility. Tested with a sprite double.
+The compiler uses Zod for runtime validation, no Node APIs or DOM. Pass parsed IR to sample. For compiled mc clips, use [@motionc/runtime/phaser](../packages/runtime/PHASER.md). For raw IR only, see examples/phaser.ts. In a scene call applyPose(clip, elapsedMs, new Map([['dot', sprite]])) with a local timeline clock. Sprite origin, parent space and texture frames are the caller's responsibility. Tested with a sprite double.
 
 ## IR v1
 
-Runtime contract in packages/core/src/ir.ts. Unknown fields and versions fail. Example with a timed cue and sprite sequence:
+Runtime contract in packages/compiler/src/ir.ts. Unknown fields and versions fail. Example with a timed cue and sprite sequence:
 
 ```json
 {"version":1,"duration":500,"loop":false,"boundary":"hold","events":[{"name":"blink","time":250}],"layers":[{"id":"eye","binding":"eyeSprite","channels":{"x":0,"frame":1}}],"tracks":[[[0,0,"linear"],[500,80,"linear"]],[[0,1,["steps",1,"end"]],[250,2,["steps",1,"end"]]]]}
@@ -400,7 +400,7 @@ mc verify --exact "$out/scene.json" "$out/compact.json"
 mc build "$out/compact.json" --target json -o "$out/animation.json"
 ```
 
-The core entry point importDevMode(payload) returns {ir, diagnostics}. CLI diagnostics go to stderr as JSON. Plain JSON import still selects the native Plugin API snapshot profile.
+The @motionc/figma entry point importDevMode(payload) returns {ir, diagnostics}. CLI diagnostics go to stderr as JSON. Plain JSON import still selects the native Plugin API snapshot profile.
 
 * One complete timeline cohort with rootNodeId, durationMs, loopMode (loop or once), and memberNodeIds matching nodes exactly. Each node needs a unique nodeId and codeSnippets.css. Optional nodeName, nodeType, fallbackNodeId and codeSnippets.motionDev are metadata only. No code execution.
 * CSS animation list entries must each specify a unique name, matching duration in seconds or milliseconds and linear timing. Repeating clips require animation-iteration-count: infinite. Each named @keyframes has strictly increasing percentages from 0 to 100 and one scalar or paired property. Per-key animation-timing-function is outgoing and defaults to linear.

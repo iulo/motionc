@@ -1,6 +1,6 @@
 import type { CompiledCase } from "./cases.ts";
 import { createSampler } from "@motionc/runtime";
-import { sample } from "@motionc/core/sample";
+import { sample } from "@motionc/compiler/sample";
 import { createPlayer, playbackTime, benchmark } from "./player.ts";
 
 type Player = ReturnType<typeof createPlayer>;

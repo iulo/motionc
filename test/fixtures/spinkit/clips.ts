@@ -1,4 +1,4 @@
-import type { IR } from "@motionc/core";
+import type { IR } from "@motionc/compiler";
 import type { Curve } from "@motionc/runtime";
 // Timing adapted from SpinKit, Copyright (c) 2020 Tobias Ahlin (MIT).
 // See LICENSE and README.md in this directory. Values are in milliseconds.

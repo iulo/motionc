@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { number, easing } from "@motionc/core/css";
+import { number, easing } from "@motionc/compiler/css";
 import {
   parseIR,
   type Key,
   type Curve,
   type Prop,
   type IR,
-} from "@motionc/core";
+} from "@motionc/compiler";
 
 const id = z.string().min(1);
 const payload = z.strictObject({

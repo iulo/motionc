@@ -1,10 +1,10 @@
-import type { RuntimeClip } from "@motionc/runtime";
-import type { PhaserTarget } from "../dist/index.js";
+import type { RuntimeClip } from "../dist/index.js";
+import type { PhaserTarget } from "../dist/phaser.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { createColumnSampler, createSampler } from "@motionc/runtime";
-import { bindPhaser, play, relativeTransform } from "../dist/index.js";
+import { createColumnSampler, createSampler } from "../dist/index.js";
+import { bindPhaser, play, relativeTransform } from "../dist/phaser.js";
 
 function clip(mask: number, loop = false): RuntimeClip {
   const ids = Array.from({ length: 7 }, (_, i) => i).filter(

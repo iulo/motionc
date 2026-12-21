@@ -1,5 +1,5 @@
 {
-  "name": "@motionc/core",
+  "name": "@motionc/compiler",
   "version": "0.2.0",
   "description": "Validate, sample and compile motion timelines",
   "type": "module",
@@ -13,6 +13,7 @@
   ],
   "types": "./dist/index.d.ts",
   "exports": {
+    "./vite": "./dist/vite.js",
     ".": "./dist/index.js",
     "./sample": "./dist/sample.js",
     "./css": "./dist/css.js"
@@ -32,7 +33,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/iulo/motionc.git",
-    "directory": "packages/core"
+    "directory": "packages/compiler"
   },
   "publishConfig": {
     "access": "public",

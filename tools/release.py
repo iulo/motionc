@@ -9,7 +9,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-PACKAGES = ("runtime", "core", "figma", "phaser", "cli")
+PACKAGES = ("runtime", "compiler", "figma", "cli")
 SKILLS = ("capture", "bind", "optimize", "verify")
 PATTERNS = {
     "local path": r"(?i)(?:/(?:users|home|private/tmp)/[^/\s]+/|[a-z]:[\\/]users[\\/])",

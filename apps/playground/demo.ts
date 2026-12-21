@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { importFigma } from "@motionc/figma";
-import { buildRuntime } from "@motionc/core";
+import { buildRuntime } from "@motionc/compiler";
 
 import { inlinePage } from "./inline-module.ts";
 

@@ -113,19 +113,21 @@ also accepts transforms in the order `translate(...) rotate(...) scale(...)`.
 
 ### In Phaser
 
-Run `npm install @motionc/phaser` in your Phaser app. With the same
+Run `npm install @motionc/runtime` in your Phaser app. With the same
 `cart.json` loaded as `cart`, pass your existing game objects to the adapter.
 
 ```js
-import { play } from "@motionc/phaser";
+import { play } from "@motionc/runtime/phaser";
 
 // Inside a Scene, with the clip preloaded and the objects created.
 const clip = this.cache.json.get("cart");
 const player = play(this, clip, { bagIcon, quantity, notice });
 ```
 
-The scene advances playback. Use [relative transforms](packages/phaser/README.md)
+The scene advances playback. Use [relative transforms](packages/runtime/PHASER.md)
 when the animation should move an object from its current position.
+
+Using Vite? Install `@motionc/compiler` as a dev dependency and add [the Vite plugin](packages/compiler/README.md) to compile `*.motion.json` timelines. The cart example already uses a compiled clip.
 
 ### With a coding assistant
 

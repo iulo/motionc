@@ -9,7 +9,7 @@ import {
   parseIR,
   expandRuntime,
   verifyExact,
-} from "@motionc/core";
+} from "@motionc/compiler";
 import { importDevMode } from "@motionc/figma";
 import { cases } from "./cases.ts";
 import assert from "node:assert/strict";

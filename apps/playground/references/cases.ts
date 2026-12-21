@@ -1,7 +1,7 @@
-import type { IR } from "@motionc/core";
+import type { IR } from "@motionc/compiler";
 import type { RuntimeClip } from "@motionc/runtime";
 import { importFigma } from "@motionc/figma";
-import { importCSS, parseIR } from "@motionc/core";
+import { importCSS, parseIR } from "@motionc/compiler";
 
 export interface LabCase {
   id: string;

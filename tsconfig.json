@@ -5,16 +5,13 @@
       "path": "packages/runtime"
     },
     {
-      "path": "packages/core"
+      "path": "packages/compiler"
     },
     {
       "path": "packages/figma"
     },
     {
       "path": "packages/cli"
-    },
-    {
-      "path": "packages/phaser"
     },
     {
       "path": "./tsconfig.workspace.json"

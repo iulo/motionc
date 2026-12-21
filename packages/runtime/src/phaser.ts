@@ -3,7 +3,7 @@ import {
   createColumnSampler,
   type RuntimeClip,
   type RuntimeLayer,
-} from "@motionc/runtime";
+} from "./index.js";
 
 type Frame = string | number;
 type Dispose = () => void;

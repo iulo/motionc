@@ -3,7 +3,7 @@ import {
   packTimeline,
   verifyTimelinePack,
   parseIR,
-} from "@motionc/core";
+} from "@motionc/compiler";
 import { readFigma } from "./figma.js";
 import { importDevMode } from "./dev-mode.js";
 

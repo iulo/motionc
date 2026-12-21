@@ -5,7 +5,7 @@ import {
   expandRuntime,
   importCSS,
   verifyExact,
-} from "@motionc/core";
+} from "@motionc/compiler";
 
 test("core can compile and bind a CSS timeline without the Figma importer", () => {
   const ir = importCSS("@keyframes a {from {opacity:0} to {opacity:1}}", 200);

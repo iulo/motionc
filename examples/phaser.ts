@@ -1,6 +1,6 @@
-import { sample } from "@motionc/core";
+import { sample } from "@motionc/compiler";
 
-type Sprite = Partial<import("@motionc/phaser").PhaserTarget>;
+type Sprite = Partial<import("@motionc/runtime/phaser").PhaserTarget>;
 // Pass a Map of binding IDs to Phaser sprites. Use elapsed milliseconds.
 export function applyPose(
   ir: Parameters<typeof sample>[0],

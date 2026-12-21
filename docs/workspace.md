@@ -1,7 +1,7 @@
 # Workspace
 
 Use Node 22.18+ on the 22.x line or Node 24+ and the pnpm version in the root package.json. Run all commands
-below from the workspace root. The lockfile covers five libraries and tools
+below from the workspace root. The lockfile covers four libraries and tools
 under packages/ and two private apps under apps/. Each has its own manifest.
 No registry publication is required.
 
@@ -39,11 +39,11 @@ full CLI install may need registry access for Zod.
 - `@motionc/runtime` owns the mc player, writers and timing math. It has zero
   production dependencies. Use `pnpm --filter @motionc/runtime test` to
   build and test it on its own.
-- [`@motionc/phaser`](../packages/phaser) binds runtime tracks to existing
+- [`@motionc/runtime/phaser`](../packages/runtime/PHASER.md) binds runtime tracks to existing
   game objects. Only the host app imports the engine.
-- `@motionc/core` imports the runtime timing module and validates timelines
+- `@motionc/compiler` imports the runtime timing module and validates timelines
   using Zod. It handles CSS input, optimization, verification and binding.
-- `@motionc/figma` adapts Figma inputs to the core. The plugin sandbox
+- `@motionc/figma` adapts Figma inputs to the compiler. The plugin sandbox
   imports only `@motionc/figma/capture`. The UI handles compilation.
 - `@motionc/cli` contains the CLI, archive support and the existing combined API.
   `@motionc/cli/runtime` forwards to the standalone player. Run
@@ -67,7 +67,7 @@ player package.
 
 ## Install from local archives
 
-Run `pnpm run pack:all` to produce five tarballs in `dist/packages/`.
+Run `pnpm run pack:all` to produce four tarballs in `dist/packages/`.
 pnpm resolves internal workspace references to exact versions during packing.
 For playback alone, run the following from the consuming project, replacing
 the path with your checkout.
@@ -76,11 +76,10 @@ the path with your checkout.
 npm install /path/to/motionc/dist/packages/motionc-runtime-0.2.0.tgz
 ```
 
-For Phaser, install the runtime archive together with
-`motionc-phaser-0.2.0.tgz` in one command.
+The runtime archive also contains the Phaser adapter.
 
 For all packages including the CLI and full API before registry publication, install the matching
-five local archives in one command in a clean project.
+four local archives in one command in a clean project.
 
 ```sh
 npm install /path/to/motionc/dist/packages/*.tgz
@@ -99,18 +98,16 @@ PR title. The Release workflow runs the CI matrix first. On Node 24,
 [release-it](https://github.com/release-it/release-it) reads the commits since
 the last workspace release and uses the highest applicable bump.
 
-- `fix(core): handle empty tracks` or `perf(runtime): cache easing` increments the patch.
+- `fix(compiler): handle empty tracks` or `perf(runtime): cache easing` increments the patch.
 - `feat(phaser): support relative transforms` increments the minor.
 - `feat!:` or a `BREAKING CHANGE:` footer increments the major, even before 1.0.
 - Documentation, tests, refactoring, chores and CI changes alone skip publication.
 
-Keep the five package versions, app versions, changelog and release tags under
+Keep the four package versions, app versions, changelog and release tags under
 automation. The conventional-changelog and bumper plugins update them in a
 disposable checkout. The runner checks the final tarballs in clean consumers
 and scans the source and archives before the write job pushes one release
-commit and tag atomically. The original v0.2.0 tag is preserved. Only the
-initial comparison in the runner uses its tree-identical rewritten commit.
-The release commit and tag use the workflow token, so GitHub Release and npm
+commit and tag atomically. The release commit and tag use the workflow token, so GitHub Release and npm
 publication run in the same workflow. Pull the new commit before further work.
 
 Run `pnpm run test:release` with a current Node 24 (24.15+) to exercise the
@@ -122,7 +119,7 @@ partial release, rerun the failed jobs with their original artifacts. After
 artifact expiry, dispatch Release on the existing tag. Published files must
 match byte for byte. The npm job checks all versions before publishing and
 skips matching versions on retry. The legacy `cli-vX.Y.Z` recovery path only
-publishes the CLI if all four sibling versions already exist.
+publishes the CLI if all three sibling versions already exist.
 
 Each existing package must authorize GitHub Actions for owner `iulo`, repository `motionc` and workflow `release.yml` in its npm trusted publisher settings. Allow direct publishing. Leave the environment blank. Only the npm job has `id-token: write`. It uses a GitHub-hosted runner without an npm token. Configure new package names separately before adding them to this release flow.
 

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { buildRuntime, expandRuntime, verifyExact } from "@motionc/core";
+import { buildRuntime, expandRuntime, verifyExact } from "@motionc/compiler";
 import { inlinePage } from "../inline-module.ts";
 import { cases, type CompiledCase } from "./cases.ts";
 mkdirSync("dist/references", { recursive: true });

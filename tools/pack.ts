@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 export function packAll(out: string) {
   mkdirSync(out, { recursive: true });
   const tarballs = [];
-  for (const name of ["runtime", "core", "figma", "cli", "phaser"]) {
+  for (const name of ["runtime", "compiler", "figma", "cli"]) {
     const cwd = resolve("packages", name);
     const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
     execFileSync("pnpm", ["pack", "--pack-destination", out], {

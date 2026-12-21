@@ -2,7 +2,7 @@ import type { Layout, Layer } from "./pixels.ts";
 declare global {
   interface Window {
     seek(t: number): void;
-    pose(poses: ReturnType<typeof import("@motionc/core").sample>): void;
+    pose(poses: ReturnType<typeof import("@motionc/compiler").sample>): void;
     restore(): void;
   }
 }

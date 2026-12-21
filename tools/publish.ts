@@ -20,7 +20,7 @@ if (
 const output = process.env.GITHUB_STEP_SUMMARY;
 if (!output) throw Error("Missing job summary path");
 const summary = (line: string) => appendFileSync(output, line + "\n");
-for (const pkg of ["runtime", "core", "figma", "phaser", "cli"]) {
+for (const pkg of ["runtime", "compiler", "figma", "cli"]) {
   const name = "@motionc/" + pkg;
   if (cliOnly && pkg !== "cli") {
     const response = await fetch(

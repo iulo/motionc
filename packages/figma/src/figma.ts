@@ -5,7 +5,7 @@ import {
   type Curve,
   type Key,
   type Prop,
-} from "@motionc/core";
+} from "@motionc/compiler";
 const mapping = {
   TRANSLATION_X: "x",
   TRANSLATION_Y: "y",

@@ -1,4 +1,4 @@
-import { prepareBezier12 } from "@motionc/runtime";
+import { prepareBezier12 } from "./index.js";
 
 export type TrackEase =
   | "in"

@@ -6,8 +6,8 @@ import {
   bindImageTracks,
   sampleTrack,
   trackEase,
-} from "../dist/index.js";
-import { prepareBezier12 } from "@motionc/runtime";
+} from "../dist/phaser.js";
+import { prepareBezier12 } from "../dist/index.js";
 
 function target() {
   return {
@@ -48,7 +48,7 @@ function target() {
   };
 }
 test("seeking, repeated keys, holds and fallback", () => {
-  const keys: import("../dist/index.js").NumericTrack = [
+  const keys: import("../dist/phaser.js").NumericTrack = [
     [2, 5, "hold"],
     [3, 6],
     [3, 7],
@@ -81,7 +81,7 @@ test("custom and named easing match the fixed precision solver", () => {
 });
 test("write local pose with axis overrides and application-owned translation", () => {
   const n = target();
-  const tracks: import("../dist/index.js").TransformTracks = {
+  const tracks: import("../dist/phaser.js").TransformTracks = {
     x: [[0, 1]],
     y: [[0, -3]],
     alpha: [

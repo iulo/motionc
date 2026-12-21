@@ -1,4 +1,4 @@
-import type { IR, HostCurve, HostTrack, TrackTable } from "@motionc/core";
+import type { IR, HostCurve, HostTrack, TrackTable } from "@motionc/compiler";
 import type { IndexedTrack, Prop } from "@motionc/runtime";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import {
   emitTrackList,
   buildTrackModule,
   sample,
-} from "@motionc/core";
+} from "@motionc/compiler";
 import { indexedKey, sampleIndexed } from "@motionc/runtime";
 import { clipTime, interpolate } from "@motionc/runtime/timing";
 const evaluate = (s: string) =>

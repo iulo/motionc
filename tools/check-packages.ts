@@ -50,7 +50,7 @@ function consumer(name: string, packages: string[], code: string) {
 }
 try {
   const archives = process.argv[2]
-    ? ["runtime", "core", "figma", "cli", "phaser"].map((dir) => {
+    ? ["runtime", "compiler", "figma", "cli"].map((dir) => {
         const { name, version } = read(
           resolve("packages", dir, "package.json"),
         );
@@ -78,9 +78,9 @@ try {
   ]);
   const adapter = consumer(
     "phaser",
-    [archives[0], archives.at(-1)!],
+    [archives[0]],
     `
-  import { bindPhaser } from "@motionc/phaser";
+  import { bindPhaser } from "@motionc/runtime/phaser";
   const dot = { x: 0, y: 0, scaleX: 1, scaleY: 1, angle: 0, alpha: 1 };
   const apply = bindPhaser(["mc",100,[["dot",1,0]],[[0,0,0]],[[0,100]],[[0,10]],[[0,0]],["linear"]],{dot});
   apply(50);
@@ -89,7 +89,7 @@ try {
   );
   assert.deepEqual(
     Object.keys(read(join(adapter.cwd, "package-lock.json")).packages).sort(),
-    ["", "node_modules/@motionc/phaser", "node_modules/@motionc/runtime"],
+    ["", "node_modules/@motionc/runtime"],
   );
   const full = consumer(
     "full",
@@ -97,7 +97,8 @@ try {
     `
   import { createSampler, indexedKey, prepareBezier12, sampleIndexed, type IndexedTrack } from "@motionc/runtime";
   import { createSampler as original } from "@motionc/cli/runtime";
-  import {emitTrackList, buildRuntime, importCSS} from "@motionc/core";
+  import {emitTrackList, buildRuntime, importCSS} from "@motionc/compiler";
+  import {motionc} from "@motionc/compiler/vite";
   import {captureMotion} from "@motionc/figma";
   const source=emitTrackList([[[0,0],[10,2]]], "indexed");
   const [t]: IndexedTrack[]=(await import("data:text/javascript,"+encodeURIComponent(source))).default;
@@ -105,6 +106,8 @@ try {
   if(indexedKey(t,1)[1]!==2 || sampleIndexed(t,5,(a,b,_,u)=>a+(b-a)*ease(u))!==2*ease(.5)) throw Error("indexed");
   if(createSampler!==original || !captureMotion) throw Error("exports");
   const ir=importCSS("@keyframes a {from {opacity:0} to {opacity:1}}",1000);
+  const output=motionc().transform(JSON.stringify(ir),"clip.motion.json")!;
+  if(output.code!==JSON.stringify(buildRuntime(ir))) throw Error("Vite");
   if(createSampler(buildRuntime(ir))(0)[0].values.opacity!==0) throw Error("compile");
  `,
   );
@@ -112,8 +115,7 @@ try {
     "@motionc/cli",
     "@motionc/figma",
     "@motionc/runtime",
-    "@motionc/core",
-    "@motionc/phaser",
+    "@motionc/compiler",
   ]) {
     const path = join(full.cwd, "node_modules", name);
     const pkg = read(join(path, "package.json"));

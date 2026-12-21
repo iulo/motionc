@@ -40,9 +40,8 @@ test("release-it skips maintenance and versions the whole workspace atomically",
   writeFileSync(join(cwd, "CHANGELOG.md"), "# Changelog\n");
   const workspaces = [
     "packages/runtime",
-    "packages/core",
+    "packages/compiler",
     "packages/figma",
-    "packages/phaser",
     "packages/cli",
     "apps/figma-plugin",
     "apps/playground",
@@ -55,7 +54,6 @@ test("release-it skips maintenance and versions the whole workspace atomically",
     "README.md",
     "README.zh-CN.md",
     "docs/workspace.md",
-    "packages/phaser/README.md",
     "apps/playground/demo.html",
   ]) {
     mkdirSync(join(cwd, path, ".."), { recursive: true });

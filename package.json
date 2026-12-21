@@ -25,9 +25,8 @@
   "devDependencies": {
     "@figma/plugin-typings": "1.143.0",
     "@motionc/cli": "workspace:*",
-    "@motionc/core": "workspace:*",
+    "@motionc/compiler": "workspace:*",
     "@motionc/figma": "workspace:*",
-    "@motionc/phaser": "workspace:*",
     "@motionc/runtime": "workspace:*",
     "@release-it/bumper": "8.0.1",
     "@release-it/conventional-changelog": "12.0.2",

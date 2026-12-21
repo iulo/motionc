@@ -13,6 +13,7 @@
   ],
   "types": "./dist/index.d.ts",
   "exports": {
+    "./phaser": "./dist/phaser.js",
     ".": "./dist/index.js",
     "./timing": "./dist/timing.js"
   },

@@ -23,7 +23,6 @@
         "README.md",
         "README.zh-CN.md",
         "docs/workspace.md",
-        "packages/phaser/README.md",
         { "file": "apps/playground/demo.html", "type": "text/plain" }
       ]
     }

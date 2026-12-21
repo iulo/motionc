@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { PNG } from "pngjs";
 import { z } from "zod";
-import { buildRuntime, optimize, sample } from "@motionc/core";
+import { buildRuntime, optimize, sample } from "@motionc/compiler";
 import { createSampler } from "@motionc/runtime";
 import { importDevMode } from "@motionc/figma";
 import { mount } from "./browser.ts";

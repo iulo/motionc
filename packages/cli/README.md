@@ -31,4 +31,4 @@ Move conflicting files aside before trying again.
 See `docs/reference.md` in the installed package for the input formats and
 supported CSS subset.
 
-For playback, install `@motionc/runtime` or the `@motionc/phaser` adapter.
+For playback, install `@motionc/runtime` and import its optional Phaser adapter from `@motionc/runtime/phaser`.
