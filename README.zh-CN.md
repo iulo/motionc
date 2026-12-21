@@ -132,6 +132,10 @@ npx @motionc/cli@latest skills install
 
 [采集](skills/motionc-capture/SKILL.md) · [绑定](skills/motionc-bind/SKILL.md) · [优化](skills/motionc-optimize/SKILL.md) · [验证](skills/motionc-verify/SKILL.md)
 
+## 从旧版迁移
+
+构建脚本把 `@motionc/core` 换成 `@motionc/compiler`。游戏代码把 `@motionc/phaser` 换成 `@motionc/runtime/phaser`。播放只需安装 `@motionc/runtime`，项目里需要编译动画时再把 `@motionc/compiler` 装为开发依赖。改完引用后即可卸载两个旧包。
+
 ## 上线时带什么？
 
 应用加载编译好的 JSON，使用 `@motionc/runtime` 或 Phaser 适配器播放。CLI、设计源文件和目标清单留在开发环境。当前为 **0.2.0 预览版**，升级时请用配套的编译器重新生成动画。
