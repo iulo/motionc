@@ -1,0 +1,58 @@
+{
+  "name": "motionc",
+  "version": "0.1.0",
+  "description": "Offline motion compiler, asset verification and UI binding CLI",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts",
+    "bin/motionc.js",
+    "skills/motionc-capture/SKILL.md",
+    "skills/motionc-bind/SKILL.md",
+    "skills/motionc-optimize/SKILL.md",
+    "skills/motionc-optimize/scripts/size.mjs",
+    "skills/motionc-verify/SKILL.md",
+    "docs/capture.md",
+    "docs/bindings.md",
+    "docs/bindings.zh-CN.md",
+    "docs/reference.md"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./runtime": "./dist/runtime.js",
+    "./archive": "./dist/archive.js",
+    "./figma-link": "./dist/figma-link.js"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "prepack": "tsc -b && node stage.mjs",
+    "test": "tsc -b && node --test test/*.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.20.8"
+  },
+  "dependencies": {
+    "@motionc/runtime": "workspace:*",
+    "@motionc/core": "workspace:*",
+    "@motionc/figma": "workspace:*",
+    "zod": "4.1.12"
+  },
+  "bin": {
+    "motionc": "bin/motionc.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iulo/motionc.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

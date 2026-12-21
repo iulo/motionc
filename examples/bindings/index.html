@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>motionc · Component bindings</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f6f5f1;
+        color: #202527;
+        font:
+          15px/1.48 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(980px, 92%);
+        margin: auto;
+        padding: 30px 0 42px;
+      }
+      header,
+      .line,
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        padding-bottom: 17px;
+        border-bottom: 1px solid #d6d8d4;
+      }
+      header strong {
+        font:
+          bold 21px ui-monospace,
+          monospace;
+        letter-spacing: -1.5px;
+      }
+      header strong:before {
+        content: "";
+        display: inline-block;
+        background: #ee593c;
+        width: 13px;
+        height: 15px;
+        transform: skew(-21deg);
+        margin-right: 10px;
+        box-shadow: 5px 0 #ffbaa5;
+      }
+      small,
+      .eyebrow,
+      code,
+      output {
+        font:
+          12px/1.5 ui-monospace,
+          monospace;
+      }
+      small,
+      .eyebrow {
+        color: #5c6363;
+      }
+      .eyebrow {
+        letter-spacing: 1.1px;
+        text-transform: uppercase;
+      }
+      h1 {
+        font-size: clamp(32px, 5vw, 50px);
+        margin: 34px 0 6px;
+        letter-spacing: -0.055em;
+        line-height: 1.1;
+      }
+      p {
+        color: #555d60;
+        margin: 4px 0 24px;
+      }
+      h2 {
+        font-size: 21px;
+        margin: 0;
+        letter-spacing: -0.035em;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 0.93fr 1.07fr;
+        gap: 20px;
+        align-items: start;
+      }
+      article,
+      aside {
+        border: 1px solid #dddfdb;
+        border-radius: 19px;
+        background: white;
+        padding: 23px;
+      }
+      .brand {
+        font:
+          italic bold 22px Georgia,
+          serif;
+        letter-spacing: -1px;
+      }
+      .bag {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      [data-count] {
+        display: inline-block;
+        background: #ffe4d8;
+        color: #9f321c;
+        padding: 2px 7px;
+        font-weight: 700;
+        border-radius: 12px;
+        font-size: 13px;
+      }
+      .art {
+        margin: 16px 0 19px;
+        display: grid;
+        place-items: center;
+        background: #e7e5dc;
+        border-radius: 11px;
+        height: 256px;
+        position: relative;
+        overflow: hidden;
+      }
+      .print {
+        height: 86%;
+        width: auto;
+        box-shadow:
+          3px 6px 12px #4a392741,
+          0 1px 3px #40392b33;
+        transform: rotate(-3deg);
+      }
+      [data-notice] {
+        position: absolute;
+        bottom: 19px;
+        background: #fff;
+        border-radius: 26px;
+        padding: 8px 16px;
+        opacity: 0;
+        box-shadow: 0 5px 19px #060e2538;
+        font-weight: 600;
+        pointer-events: none;
+      }
+      button {
+        background: #1a292b;
+        color: white;
+        padding: 12px 18px;
+        border-radius: 11px;
+        font: 600 14px system-ui;
+        border: none;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button:hover {
+        filter: brightness(1.16);
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #de522f;
+        outline-offset: 4px;
+      }
+      [data-add] {
+        width: 100%;
+        margin-top: 16px;
+        background: #c84329;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #state {
+        background: #edf7ee;
+        color: #216347;
+        padding: 5px 10px;
+        font-weight: 600;
+        border-radius: 9px;
+        font-size: 12px;
+      }
+      #state.off {
+        color: #615f5d;
+        background: #ecebe7;
+      }
+      .row {
+        border-bottom: 1px solid #e8e8e4;
+        padding: 17px 0 13px;
+        display: grid;
+        grid-template-columns: 1fr 25px 1fr;
+        gap: 5px 8px;
+        align-items: center;
+      }
+      .row code {
+        font-size: 14px;
+        color: #a63420;
+        font-weight: 600;
+      }
+      .row small {
+        grid-column: 1/-1;
+      }
+      .row span {
+        color: #899190;
+      }
+      .timeline {
+        margin: 24px 0 18px;
+      }
+      input[type="range"] {
+        display: block;
+        width: 100%;
+        accent-color: #c84329;
+        cursor: pointer;
+        margin: 12px 0;
+      }
+      output {
+        font-variant-numeric: tabular-nums;
+      }
+      #toggle {
+        background: #f1f2ee;
+        color: #242d30;
+      }
+      .actions button {
+        flex: 1;
+      }
+      aside p {
+        font-size: 14px;
+        margin: 19px 0 0;
+      }
+      footer {
+        margin-top: 18px;
+        color: #636b6d;
+        font-size: 13px;
+      }
+      @media (max-width: 740px) {
+        main {
+          max-width: 485px;
+          padding: 16px 0;
+        }
+        header {
+          padding-bottom: 11px;
+        }
+        h1 {
+          margin-top: 23px;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .art {
+          height: 208px;
+        }
+        aside,
+        article {
+          padding: 18px;
+        }
+        .actions button {
+          padding: 12px 7px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>motionc</strong><small>01 / Component bindings</small>
+      </header>
+      <h1>One click, three bindings.</h1>
+      <p>
+        Add a print to the bag. Replay the animation without changing the order.
+      </p>
+      <section class="grid">
+        <article id="shop" aria-label="Print shop">
+          <div class="line">
+            <span class="brand">Field Editions</span>
+            <div class="bag">
+              <svg
+                data-icon
+                width="26"
+                height="26"
+                viewBox="0 0 28 28"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                aria-label="Bag"
+              >
+                <path d="M5 9H23L25 25H3Z" stroke-linejoin="round" />
+                <path d="M10 12V7A4 4 0 0 1 18 7V12" />
+              </svg>
+              <span aria-live="polite" aria-atomic="true"
+                ><span data-count>0</span> <span data-unit>items</span></span
+              >
+            </div>
+          </div>
+          <div class="art">
+            <svg
+              class="print"
+              viewBox="0 0 200 260"
+              role="img"
+              aria-label="A red sun over a blue sea, screen print"
+            >
+              <path fill="#fff9e6" d="M0 0h200v260H0z" />
+              <path fill="#f4deae" d="M10 10h180v197H10z" />
+              <circle fill="#f34d27" cx="112" cy="97" r="60" />
+              <path
+                fill="#273697"
+                d="M10 134Q39 109 82 133T172 129L190 122V207H10Z"
+              />
+              <path
+                fill="#142850"
+                d="M10 139L42 110L62 105L91 133L118 138L146 132L162 116L190 105V129Q150 160 102 151T10 159Z"
+              />
+              <g fill="none" stroke-width="2" stroke="#fef0b5">
+                <path
+                  d="M18 164Q57 144 106 161T182 151M33 175Q58 161 98 173T165 172M24 190Q59 170 112 188T187 178M89 196L111 199"
+                />
+              </g>
+              <text
+                x="10"
+                y="235"
+                fill="#142850"
+                font-size="23"
+                font-family="Georgia"
+                font-weight="bold"
+              >
+                Tidal Studies
+              </text>
+              <text
+                x="12"
+                y="249"
+                font-size="7"
+                letter-spacing="1.8"
+                font-family="monospace"
+              >
+                COASTAL SERIES / 01
+              </text>
+            </svg>
+            <div data-notice aria-hidden="true">✓ Added to bag</div>
+          </div>
+          <div class="line">
+            <h2>Tidal Studies</h2>
+            <b>$36</b>
+          </div>
+          <small>Screen print · 30 × 40 cm</small>
+          <button data-add>Add to bag</button>
+        </article>
+        <aside aria-label="Binding inspector">
+          <div class="line">
+            <h2>Layer connections</h2>
+            <span id="state" role="status"></span>
+          </div>
+          <div id="rows"></div>
+          <div class="timeline">
+            <div class="line">
+              <label class="eyebrow" for="time">Timeline</label
+              ><output for="time"></output>
+            </div>
+            <input id="time" type="range" min="0" value="0" />
+          </div>
+          <div class="actions">
+            <button id="replay">Replay motion</button
+            ><button id="toggle">Disconnect</button>
+          </div>
+          <p id="hint">
+            Scrub to inspect the effect, or disconnect motion and try the same
+            button again.
+          </p>
+        </aside>
+      </section>
+      <footer>
+        Original demo · Local JSON · No checkout or network connection
+      </footer>
+    </main>
+    <script type="module">
+      import { mountCart } from "./cart.mjs";
+      import { attachMotion } from "./motion.mjs";
+      const { clip, report } = "__DATA__";
+      const el = (s) => document.querySelector(s);
+      const cart = mountCart(el("#shop"));
+      const slider = el("#time"),
+        toggle = el("#toggle"),
+        replay = el("#replay");
+      for (const { name, source, target, channels, via } of report.layers) {
+        const row = document.createElement("div");
+        row.className = "row";
+        const parts = [
+          ["b", name || source],
+          ["span", "→"],
+          ["code", target],
+          [
+            "small",
+            (via === "from" ? "Explicit ID" : "Name match") +
+              " · " +
+              channels.join(" / "),
+          ],
+        ];
+        for (const [tag, value] of parts) {
+          const part = document.createElement(tag);
+          part.textContent = value;
+          row.append(part);
+        }
+        el("#rows").append(row);
+      }
+      let motion;
+      function connect(on) {
+        motion?.destroy();
+        motion = on
+          ? attachMotion(cart, clip, (ms) => {
+              slider.value = String(Math.round(ms));
+              el("output").textContent =
+                slider.value + " / " + slider.max + " ms";
+            })
+          : null;
+        slider.disabled = replay.disabled = !on;
+        toggle.textContent = on ? "Disconnect" : "Reconnect";
+        el("#state").textContent = on
+          ? report.layers.length + " connected"
+          : "Disconnected";
+        el("#state").classList.toggle("off", !on);
+        el("#hint").textContent = on
+          ? "Scrub to inspect the effect, or disconnect motion and try the same button again."
+          : "The cart is still live. Add a print, then reconnect to restore the animation.";
+        if (on) {
+          slider.max = String(motion.duration);
+          motion.seek(0);
+        } else {
+          slider.value = "0";
+          el("output").textContent = "Off";
+        }
+      }
+      connect(true);
+      toggle.onclick = () => connect(!motion);
+      replay.onclick = () => motion.play();
+      slider.oninput = () => motion.seek(Number(slider.value));
+    </script>
+  </body>
+</html>

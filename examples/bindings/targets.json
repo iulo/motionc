@@ -1,0 +1,5 @@
+[
+  { "key": "bagIcon", "channels": ["rotation", "scaleX", "scaleY"] },
+  { "key": "quantity", "channels": ["scaleX", "scaleY"] },
+  { "key": "notice", "from": "10:3", "channels": ["opacity", "y"] }
+]

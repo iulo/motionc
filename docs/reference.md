@@ -1,0 +1,431 @@
+# CLI and format reference
+
+Run these examples from the repository root with Node.js 22+ and pnpm 10. See the [quick start](../README.md).
+
+## Run from this directory
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm test
+pnpm run build
+mc() { pnpm exec motionc "$@"; }
+mc --help
+out=$(mktemp -d)
+mc import examples/dot.css --duration 1000 --loop -o "$out/source.json"
+mc analyze "$out/source.json"
+mc optimize "$out/source.json" --lossless -o "$out/small.json"
+mc analyze "$out/small.json"
+mc verify --exact "$out/source.json" "$out/small.json"
+mc build "$out/small.json" --target json -o "$out/dot.json"
+mc import examples/pulse.json -o "$out/pulse.json"
+mc optimize "$out/pulse.json" --lossless -o "$out/pulse-small.json"
+mc verify --exact "$out/pulse.json" "$out/pulse-small.json"
+```
+
+Except for bind, pack, compress and decompress, JSON goes to stdout or -o FILE. Help is text. Errors go to stderr as JSON. Exit 0 success, 1 input/IO failure, 2 usage, 3 verification mismatch (report on stdout). Import accepts only CSS or JSON data. Never evaluates JS or React. Use unique JSON keys (standard JSON.parse last-key semantics).
+
+## Bind layers to existing components
+
+```sh
+mc bind examples/bindings/add.json examples/bindings/targets.json --format figma -o "$out/cart.runtime.json"
+```
+
+`bind SOURCE TARGETS --format figma|figma-dev|ir [-o NEW.runtime.json]`
+always reports a completed match attempt on stdout. A mapping conflict exits
+3 and produces no asset. Schema and file failures exit 1. See the
+[binding guide](bindings.md) for the manifest, error codes, integration and
+exactness checks. `clipInfo(clip)` returns durationMs, loop and events.
+`bindSampler(clip, writers)` resolves all callbacks before the first draw.
+Both are exported from `@motionc/runtime`.
+
+## Ship a runtime clip
+
+Build the runtime asset offline. Compare it to the full tracks on the same
+animation. Short clips can grow when there is little to share.
+
+```sh
+out=$(mktemp -d)
+mc() { pnpm exec motionc "$@"; }
+mc pack examples/orbit.json --format figma-dev -o "$out/design"
+mc build "$out/design/tracks.json" --target runtime -o "$out/runtime.json"
+mc verify "$out/design/tracks.json" "$out/runtime.json" --exact
+mc analyze "$out/design/tracks.json"
+mc analyze "$out/runtime.json"
+```
+
+Deliver only `runtime.json` and the sampler to the application. Keep the
+capture, optional archive, AI summary and expanded tracks in development.
+Import `@motionc/runtime` through the app bundler to include the sampler once
+in the existing JavaScript bundle. It has no external runtime dependencies.
+The clip can be bundled as JSON or loaded separately. Sampling reads its
+columns directly, without rebuilding the original tracks.
+
+```js
+import { createSampler } from "@motionc/runtime";
+const sampleAt = createSampler(JSON.parse(runtimeText));
+function draw(elapsedMs) {
+  for (const { binding, values } of sampleAt(elapsedMs)) {
+    applyToExistingComponent(binding, values);
+  }
+}
+```
+
+Use one sampler per playback instance. It looks up keys directly in shared
+arrays and reuses a buffer and pose objects. Consume results synchronously.
+Copy a pose if you retain it across calls.
+
+At setup, each Bézier curve gets 33 precomputed x coordinates (264 bytes
+of Float64 storage). Linear and step curves skip this table. The sampler
+uses the table and Newton iterations to predict a narrower search interval.
+It checks both bounds of a fine interval, then retries with a wider interval
+if needed. If neither is safe, it resumes from the table interval. Each path
+preserves the reference solver's 56 subdivisions.
+
+Treat clip and results as read-only.
+The application owns the clock, dispatches events and applies layout offsets.
+The sampler expects trusted build output. Run validation offline before
+deploying assets. It checks only the format tag at initialization.
+
+The compiler and sampler use a single JSON layout. Rebuild runtime assets from
+their source timelines when upgrading the preview. Deploy the player and its
+assets together.
+
+```text
+["mc", signedDuration, layers, tracks, times, values, easings, curves, events?]
+```
+
+The absolute duration is in milliseconds. A negative duration enables looping.
+Zero is invalid. An omitted event list means no events. To schedule events,
+read `const [, d, , , , , , , events = []] = clip` and use `Math.abs(d)`.
+
+A layer stores its binding, a bit mask, one track index per set bit in ascending
+order, and a final string ID only when it differs from the binding. Bits 0–6
+select x, y, scaleX, scaleY, rotation, opacity and frame. For example,
+`["tile", 33, 0, 2]` animates x with track 0 and opacity with track 2.
+Each track is a triple of indices into times, values and easings. Each easing
+entry indexes curves. The compiler checks the serialized clip against the
+imported timeline, including endpoint keys, ties and event order.
+Use `build runtime.json --target json` to expand offline.
+CLI analyze reports the input format's compact byte size. Counts refer to
+resolved tracks, each counted once.
+
+### Shared interpolation and single tracks
+
+The compiler assigns short numeric indices to frequently used rows when this
+reduces the number of decimal digits. Pool indices are local to an asset.
+Resolve a binding and its channel again after rebuilding. Tracks with the
+same time and easing columns share interval lookup and eased progress within
+a sampler. Seeking backward or across a loop does not require replay.
+
+Use the track reader to drive one property or inspect its original keys.
+It reads columns directly. Only requested key tuples are built and cached.
+The tuple and its curve are read-only. Indexes are zero-based and the reader
+throws for missing tracks and keys.
+
+```js
+import { createTrackReader, trackIndex } from "@motionc/runtime";
+const clip = JSON.parse(runtimeText);
+const index = trackIndex(clip, "tile-0", "scaleX");
+if (index === -1) throw Error("Missing tile-0 scaleX channel");
+const scaleX = createTrackReader(clip, index);
+const [startMs, initialScale, curve] = scaleX.key(0);
+const currentScale = scaleX.sample(250);
+```
+
+## Compile for a custom player
+
+If your application already owns interpolation and writes properties to sprites, export only the data it needs. For a scene managed by `bindPhaser` or `play`, keep using the `runtime` JSON target.
+
+```sh
+mc build "$out/source.json" --target module -o "$out/keys.mjs"
+mc build "$out/source.json" --target indexed -o "$out/indexed.mjs"
+```
+
+Both targets accept IR or compact JSON and export a read-only table keyed by binding and channel. They also export `timeline` with duration in milliseconds, loop and events. Dispatch events in your host. Identical rows and curves may share storage. Bundle the generated ES module at build time if your engine loads classic scripts.
+
+- `module` exports arrays of key tuples for an existing sampler.
+- `indexed` exports interleaved time/value pairs and an easing column. Sample only the channels your UI needs. The sampler holds at the boundaries and selects the last key at equal times.
+
+```js
+import tracks, { timeline } from "./indexed.mjs";
+import { sampleIndexed, indexedKey } from "@motionc/runtime";
+import { clipTime, interpolate } from "@motionc/runtime/timing";
+
+const dot = Object.values(tracks)[0]; // first layer of examples/dot.css
+const firstKey = indexedKey(dot.x, 0);
+function apply(sprite, elapsedMs) {
+  const t = clipTime(timeline.duration, timeline.loop, elapsedMs);
+  sprite.x = sampleIndexed(dot.x, t, interpolate);
+}
+```
+
+For a build plugin, `buildTrackModule(ir, "indexed")` includes the timeline. To compile host data directly, use `emitTrackModule({dot: {x: keys}}, "indexed")` or `emitTrackList([keys], "indexed")` from `@motionc/core`. Those two functions return ES module source with only a default export. Omit the layout argument for ordinary key tuples. Keys are `[timeMs, value]` or `[timeMs, value, easing]` in nondecreasing, nonnegative time order. Integer deltas can be packed with easing indices and decoded once at import. Fractional or unsafe times use literals. The compiler compares source lengths, so measure your final compressed bundle separately.
+
+With custom data supply a blend function `(from, to, easing, progress) => number` that understands your easing labels and handles `null` for omitted easing. Equal values skip blending. Use `prepareBezier12(x1, y1, x2, y2)` from `@motionc/runtime` only to match a host that performs twelve midpoint bisections and evaluates the final interval midpoint. Create it once per curve. Its table costs 4,098 bytes per curve plus object overhead. Standard motionc interpolation retains its own higher precision.
+
+## Byte-exact JSON archives (experimental)
+
+Use an archive when you need to recover the original capture, including
+editor metadata, key IDs, base values, unknown fields, whitespace, numeric
+spelling, escape sequences and an optional UTF-8 BOM. The CLI accepts valid
+UTF-8 JSON up to 32 MiB per source. It works in memory and uses Brotli quality
+11 for offline storage. Small inputs can grow. No additional dependencies.
+
+```sh
+out=$(mktemp -d)
+mc() { pnpm exec motionc "$@"; }
+cp examples/pulse.json "$out/pulse.json"
+mc compress "$out/pulse.json"
+mc verify-archive examples/pulse.json "$out/pulse.motionc.json"
+mc decompress "$out/pulse.motionc.json" -o "$out/restored.json"
+cmp examples/pulse.json "$out/restored.json"
+mc pack "$out/pulse.motionc.json" --format figma -o "$out/clip"
+mc verify-pack examples/pulse.json "$out/clip" --format figma
+```
+
+Compression verifies a full byte-for-byte round trip before writing. Both
+compression and decompression require a new output path. An invalid archive
+exits 1. A valid archive compared to different source bytes exits 3.
+By default, compress writes `name.motionc.json` beside `name.json`.
+Use `-o PATH` to override the destination. Serve the archive as ordinary
+`application/json`. Both pack and verify-pack detect archives by content,
+so renamed downloads work too.
+These still require a supported animation profile. They parse JSON with
+standard number and duplicate-key handling. Only the archive retains the
+source bytes. Keep private archives out of source control.
+
+### JSON archive format
+
+The UTF-8 JSON object has five required fields. `$motionc` is the version
+number 1, `codec` is `br` or `columns+br`, `sourceBytes` is the original byte
+count, and `data` contains the standard padded Base64 payload. `checksum` is
+the lowercase hex SHA-256 of the UTF-8 bytes of
+`JSON.stringify([1, codec, sourceBytes])`, followed by the decoded payload
+and original bytes. JSON field reordering and indentation are safe.
+The checksum detects accidental corruption. The archive is unencrypted
+and requires decoding before treating the contents as a motion snapshot.
+
+`br` uses Brotli on the input bytes. `columns+br` uses Brotli on a template followed
+by five columns, separated by NUL bytes. Each column contains LF-separated
+ASCII tokens with no trailing LF. Template byte 1 expands to a colon, the
+next decimal ID suffix and a closing double quote. Suffixes are stored as
+signed decimal differences starting from zero. Bytes 2 through 5 expand to
+the double-quoted field name (`timelinePosition`, `value`, `x`, `y` respectively),
+a colon and the next unmodified numeric token from that column. All other
+template bytes are literal. These control markers cannot occur unescaped in
+valid JSON. The encoder tries the column codec when the transform fits the
+source-length bound and uses it only if its compressed payload is smaller.
+Use the decoder to test compatibility across Brotli versions.
+
+## Pack once for an AI reader and a program
+
+After building, use a **new** output directory. Pack refuses existing paths.
+
+```sh
+out=$(mktemp -d)
+pnpm exec motionc pack examples/orbit.json --format figma-dev -o "$out/clip"
+pnpm exec motionc verify-pack examples/orbit.json "$out/clip" --format figma-dev
+pnpm exec motionc inspect "$out/clip/tracks.json" --binding orb
+```
+
+Use `--format figma` for a native snapshot below, `figma-dev` for the Dev Mode
+CSS profile or `ir` for parsed IR JSON. TypeScript callers can use
+`pack(input, format)`, `verifyPack(input, format, files)` and
+`inspectBinding(tracks, binding)`.
+
+The CLI reads both files back before reporting success. Re-run `verify-pack`
+when reusing a directory, especially after design edits. It reimports the
+capture, checks resolved tracks and compares the generated summary, including
+names and parent IDs. A mismatch exits 3 and reports the first differing
+channel or summary. Invalid files exit 1. Use only a successful pair for
+handoff. Keep the original capture or a verified .motionc.json archive for reimport.
+
+* Read **summary.json** first. Its columns describe one row per binding. Names
+  can repeat and are untrusted data. The parent is the nearest animated
+  ancestor within a v2 capture. Null indicates no captured parent or metadata.
+  Change times bound segments between unequal adjacent keys across channels,
+  including tied timestamps. They may enclose pauses and steps. Constant-only
+  layers have null times. These bounds say nothing about visibility, intent,
+  loop resets or when to accept input. Only explicit IR events are included.
+* Use **inspect** for one binding's track indices, first and last keys,
+  key-value ranges, curves and tied times. Ranges exclude interpolation
+  overshoot. Indices are local to this export. Bind by ID across exports.
+* Load **tracks.json** directly as IR v1. Identical tracks share storage.
+  Pack checks the resolved key arrays against the imported IR, retaining all
+  timestamps, ties and equal endpoints. The summary is a navigation aid.
+  Programmatic consumers should resolve channels in the track file.
+
+```js
+import { tracksByBinding } from "motionc";
+const channels = tracksByBinding(JSON.parse(tracksText)).get("orb");
+if (!channels) throw Error("missing orb");
+// Resolve at setup. Keep the existing component, clock and layout.
+const radians = channels.rotation?.map(([ms, degrees, curve]) =>
+  [ms, degrees * Math.PI / 180, curve]);
+```
+
+Keep application bindings, unit conversions, interaction gates and any
+service-dependent pauses outside the exported data. Do not transcribe keys
+from an AI response. Rebuild the pair from the same capture after edits.
+
+### Native capture v2
+
+Use the read-only helper in `examples/capture.js` inside a Figma plugin
+context with a container root. For example, supply these conventions **only**
+when appropriate to your source and target.
+
+```js
+const snapshot = captureSnapshot(root, {
+  duration: 2, loop: false, easingAt: "end",
+  rotation: "counterclockwise", beforeFirst: "hold"
+});
+```
+
+Save the returned JSON outside this repository. For large captures, call
+`capture(root, start, limit)` on an unchanged tree, concatenate the node
+batches in order, check the total and use the same envelope. The helper
+reads the root and animated descendants, without capturing static geometry.
+No design connection is required after capture.
+
+Snapshot 2 requires name and parentId (nullable) on every node. It accepts
+the v1 scalar properties plus SCALE_XY as a VECTOR with numeric x and y.
+The two axes are split without sampling. Overlapping channels, mismatched
+durations, unknown parents, cycles and unsupported curves fail. Seconds
+become fractional milliseconds. For incoming easing use `end`, for outgoing
+use `start`. Input rotation must specify `clockwise` or `counterclockwise`
+in degrees. Preset Bézier coordinates, if present, must agree with the preset.
+Only use this profile when holding the first key before a delayed start is
+appropriate. Base values are ignored. The caller controls looping. Compare
+against the actual target before relying on native playback equivalence.
+
+## Core
+
+```js
+import { importCSS, sample, shareTracks, verifyExact, build, parseIR } from 'motionc'
+const clip = importCSS('@keyframes glow { from {opacity:0} to {opacity:1} }', 800)
+const compact = shareTracks(clip)
+if (!verifyExact(clip, compact).ok) throw Error('mismatch')
+const loaded = parseIR(JSON.parse(build(compact)))
+console.log(sample(loaded, 640), sample(loaded, 100))
+```
+
+Core uses Zod for runtime validation, no Node APIs or DOM. Pass parsed IR to sample. For compiled mc clips, use [@motionc/phaser](../packages/phaser/README.md). For raw IR only, see examples/phaser.mjs. In a scene call applyPose(clip, elapsedMs, new Map([['dot', sprite]])) with a local timeline clock. Sprite origin, parent space and texture frames are the caller's responsibility. Tested with a sprite double.
+
+## IR v1
+
+Runtime contract in packages/core/src/ir.ts. Unknown fields and versions fail. Example with a timed cue and sprite sequence:
+
+```json
+{"version":1,"duration":500,"loop":false,"boundary":"hold","events":[{"name":"blink","time":250}],"layers":[{"id":"eye","binding":"eyeSprite","channels":{"x":0,"frame":1}}],"tracks":[[[0,0,"linear"],[500,80,"linear"]],[[0,1,["steps",1,"end"]],[250,2,["steps",1,"end"]]]]}
+```
+
+Each layer has unique id and unique binding, channels point into a zero-based immutable track pool. Each key is [milliseconds, scalar, outgoingCurve]. x/y are local translation in px right/down, rotation clockwise degrees without shortest-path wrapping, scaleX/scaleY multipliers, opacity scalar (clamp at display), frame nonnegative integer with steps(1,end). No layout, pivot, compositing or rasterization. Curves are linear, ease, ease-in, ease-out, ease-in-out, [x1,y1,x2,y2] with x in [0,1], or ["steps",positiveInteger,"start"|"end"]. Cubic x is inverted by bisection. Uses JS doubles.
+
+Clamp time to [0,duration] or repeat modulo duration including negative seeks, so exactly duration wraps to 0 when looping. Hold outside a track. Segments are left-closed, right-open. At a tie the incoming segment targets the first key and the last key starts the outgoing segment. Step-start jumps immediately, independent of seek direction. Events are ordered independent timestamps, including cues at duration. Players dispatch them separately when crossing times. Sampling never fires callbacks. No frame-index metadata references.
+
+## Accepted source profiles
+
+* [CSS Animations 1](https://www.w3.org/TR/css-animations-1/) and [CSS Easing 1](https://www.w3.org/TR/css-easing-1/) subset, see examples/dot.css. One lowercase @keyframes with simple ASCII name, one strictly increasing selector per block (from/to or decimal percentages), explicit 0 and 100, complete same properties each block. Decimal literals only. opacity 0..1 and/or the fixed transform list translate(Xpx,Ypx) rotate(Adeg) scale(S) or scale(Sx,Sy). Optional animation-timing-function on the outgoing block, default ease. Named curves above, cubic-bezier and steps with explicit start/end. Duration in ms from CLI, one pass unless --loop. No cascade, sparse declarations, variables, expressions or implicit transforms.
+* [Figma Motion Plugin API Beta](https://developers.figma.com/docs/plugins/api/Motion/) node.animations (KeyframeBinding) projection. examples/pulse.json defines our snapshot envelope v1, **not** a Dev Mode export, manualKeyframeTracks or a Figma interchange standard. snapshot=1, duration in seconds, loop boolean, easingAt=start or end (choose according to capture semantics), nodes with id and animations. Each TRANSLATION_X/Y, SCALE_X/Y, ROTATION or OPACITY binding requires FLOAT baseValue, matching timelineDuration and exactly one track with id, keyframeOperation SET and ordered keyframes starting at 0. Keys require id, timelinePosition in seconds, FLOAT value and easing. Capture must supply local values in IR conventions, including clockwise degrees. Base is overridden at zero. Source track/key IDs are provenance only, not runtime references. Node ID becomes binding and layer ID. LINEAR, HOLD (one end step), EASE_IN, EASE_OUT, EASE_IN_AND_OUT (CSS presets by convention), CUSTOM_CUBIC_BEZIER with easingFunctionCubicBezier {x1,y1,x2,y2}. Incoming easing moves to the preceding key. Unused boundary easing has no effect. No springs, aliases, vectors, offsets or stacked tracks. The Figma fixtures are synthetic. Native renderer parity is untested.
+
+## Lossless scope
+
+**Exact timeline.** Use `pack` or `optimize --lossless` (`shareTracks`).
+Only identical serialized tracks share storage. Use `verify --exact`
+(`verifyExact`) for two IR files. It resolves pool references and directly
+compares duration, loop, boundary, ordered events and layers, IDs, bindings,
+channel membership, and every ordered time, value and outgoing curve. Pool
+indices may change. Numbers follow JSON / JS double semantics including
+normalization of signed zero. No time tolerance or value rounding is applied.
+Analyze measures compact UTF-8 IR and gzip level 9. Savings vary by input.
+
+The guarantee begins at the imported IR. Keep source files for authoring
+metadata, base values, original key IDs, timing conventions, static layout
+and other data outside the profile. Verification cannot confirm the capture
+settings or renderer behavior.
+
+**Sample equivalence.** The old endpoint trimming mode is available as
+`optimize --trim-holds` (existing JS `optimize(ir)`). It trims equal-value
+outer holds on non-frame tracks and keeps timestamp ties. Avoid it for
+clients reading explicit keys. Plain `verify` checks normalized structure
+and samples around keys, events and wraps, plus grid and deterministic seek
+times. It can accept a trimmed clip that fails `verify --exact`.
+
+## Figma Dev Mode CSS profile (v1)
+
+Save the JSON object from the Figma MCP get_motion_context text result with recursive traversal enabled. Use the object with nodes and timelineCohorts, without the MCP transport wrapper. All compilation after capture works offline. An original miniature example is included.
+
+```sh
+out=$(mktemp -d)
+mc() { pnpm exec motionc "$@"; }
+mc import examples/orbit.json --format figma-dev -o "$out/scene.json"
+mc analyze "$out/scene.json"
+mc optimize "$out/scene.json" --lossless -o "$out/compact.json"
+mc verify --exact "$out/scene.json" "$out/compact.json"
+mc build "$out/compact.json" --target json -o "$out/animation.json"
+```
+
+The core entry point importDevMode(payload) returns {ir, diagnostics}. CLI diagnostics go to stderr as JSON. Plain JSON import still selects the native Plugin API snapshot profile.
+
+* One complete timeline cohort with rootNodeId, durationMs, loopMode (loop or once), and memberNodeIds matching nodes exactly. Each node needs a unique nodeId and codeSnippets.css. Optional nodeName, nodeType, fallbackNodeId and codeSnippets.motionDev are metadata only. No code execution.
+* CSS animation list entries must each specify a unique name, matching duration in seconds or milliseconds and linear timing. Repeating clips require animation-iteration-count: infinite. Each named @keyframes has strictly increasing percentages from 0 to 100 and one scalar or paired property. Per-key animation-timing-function is outgoing and defaults to linear.
+* Supports opacity, translate (two px values), --translateX-transform and --translateY-transform (px), --rotate-transform (rad), --scale-transform (uniform), --motion-translate-x/y, --motion-scale-x/y and --motion-rotate (unitless radians). Rotation becomes clockwise degrees. Overlapping channels, partial timelines, unknown animated properties, expressions in keys and unsupported curves fail.
+* This profile extracts numeric channels. Static transform strings, origin, layout, fallback matrices and initial style declarations are not reproduced. Bind to the appropriate local coordinate system separately. Exported percentages may already be rounded. Verification compares imported IR with optimized IR, without checking Figma-native interpolation or pixels.
+
+## Offline pixel regression (optional)
+
+This separate runner uses playwright-core, pngjs and locally installed Google Chrome.
+Set MOTIONC_BROWSER to an absolute Chromium executable path to override Chrome.
+Use a consistent browser version and OS when comparing runs. No browser is downloaded
+by the build. Run from this checkout with development dependencies installed.
+
+```sh
+pnpm run build
+pnpm run test:pixels
+out=$(mktemp -d)
+pnpm run pixels examples/orbit.json examples/scene.json "$out"
+cat "$out/report.json"
+```
+
+Supply a Dev Mode JSON payload plus a scene v1 sidecar. Use a fresh output folder.
+No Figma connection is used. The runner validates the CSS profile, blocks network
+requests and uses an isolated page. React and motionDev strings are never run.
+Animation names must be unique across the scene.
+
+* Scene fields are version (1), width and height in pixels, background (hex),
+  times (unique nonnegative milliseconds) and layers in paint order. Include
+  at least two visually distinct times. A static or empty reference fails the
+  motion check to prevent false positives on blank scenes.
+* Every layer needs a unique id, width and height. Use the matching nodeId for
+  animated layers. Optional matrix [a,b,c,d,tx,ty] maps local points to parent
+  coordinates as [a*x+c*y+tx,b*x+d*y+ty]. It applies on a wrapper outside
+  the animated transform. Supply only local geometry not already baked into
+  PNGs. Optional pivot [x,y] in local pixels overrides CSS transform-origin.
+  It does not rewrite explicit translations inside the transform list.
+* Optional fields include children, clip (bounds), hidden, opacity, fill (hex),
+  png (base64 without a URL prefix), and mask. A mask uses local x, y, width,
+  height and type "ellipse" or "alpha". Alpha masks require a base64 png.
+  Masks affect the layer and its children. Group masked siblings together.
+  Prepare assets and layout separately. Filters, complex paints and blend
+  modes must be baked into assets when possible.
+* Supply references as [{time, png}] for independent same-size timed PNGs at
+  selected sample times. An optional staticReference base64 PNG compares the
+  scene before animation styles, independently of playback time.
+
+The runner writes css-, raw- and compiled- PNGs for each time. report.json
+compares Chrome CSS to the runtime sampler (css), raw IR to the sampler
+(optimization) and timed PNGs to the sampler (reference, when supplied).
+The compiled path uses the runtime clip built from trimmed IR. All paths share
+scene geometry and styling. Numeric CSS export rounding and compositing can
+produce differences. Exact CSS agreement alone does not establish design-tool
+parity. The static comparison is informational.
+
+changed counts pixels with any RGBA difference. gt2 counts pixels with at
+least one channel differing by more than 2 out of 255. max is the largest
+channel error and total sums absolute channel errors. difference.png shows
+the largest gt2 CSS frame with red intensity amplified tenfold. Exit 1 indicates
+invalid input or runtime failure, 2 usage, 3 optimization mismatch, timed
+reference mismatch or missing motion. Append --strict-css to also fail on any
+CSS pixel difference. The browser is launched with GPU and partial raster
+disabled to reduce variation between repeated captures.

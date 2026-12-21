@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 18px;
+      font:
+        12px/1.45 Inter,
+        system-ui,
+        sans-serif;
+      background: var(--figma-color-bg, #fff);
+      color: var(--figma-color-text, #1b2330);
+    }
+    header,
+    section,
+    label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    header b {
+      font-size: 16px;
+      letter-spacing: -0.5px;
+    }
+    header b::before {
+      content: "";
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 3px solid #6556ec;
+      border-radius: 50%;
+      vertical-align: -3px;
+      margin-right: 8px;
+    }
+    h2 {
+      margin: 17px 0 3px;
+      font-size: 15px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    p {
+      margin: 8px 0;
+      color: var(--figma-color-text-secondary, #566374);
+    }
+    #stats {
+      background: var(--figma-color-bg-secondary, #f5f5fa);
+      border-radius: 9px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      padding: 13px;
+      margin: 13px 0;
+    }
+    #stats b {
+      display: block;
+      font-size: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+    button {
+      cursor: pointer;
+      font: inherit;
+      font-weight: 550;
+      padding: 9px 12px;
+      color: inherit;
+      background: transparent;
+      border: 1px solid var(--figma-color-border, #dadee9);
+      border-radius: 7px;
+    }
+    section button,
+    main > button {
+      width: 100%;
+      margin: 4px 0;
+    }
+    button:disabled {
+      cursor: default;
+      opacity: 0.45;
+    }
+    #runtime {
+      color: white;
+      background: #5946da;
+      border-color: transparent;
+    }
+    #read {
+      padding: 5px 9px;
+    }
+    #state {
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 124px;
+    }
+    #state[data-good="true"] {
+      color: var(--figma-color-text-success, #137054);
+    }
+    #state[data-good="false"] {
+      color: var(--figma-color-text-danger, #b53530);
+    }
+    label {
+      padding: 9px 0;
+    }
+    input {
+      accent-color: #5946da;
+    }
+  </style>
+  <header><b>motionc</b><button id="read">Refresh</button></header>
+  <h2 id="title">Reading selection…</h2>
+  <p id="state" role="status"></p>
+  <main hidden>
+    <div id="stats">
+      <div><b id="layers"></b>Layers</div>
+      <div><b id="tracks"></b>Unique tracks</div>
+      <div><b id="time"></b>Duration</div>
+    </div>
+    <label>Loop playback <input id="loop" type="checkbox" /></label>
+    <button id="runtime">Export runtime JSON</button>
+    <section>
+      <button id="source">Save source</button
+      ><button id="copy">Copy for AI</button>
+    </section>
+    <button id="video">Export reference MP4</button>
+    <p id="note"></p>
+  </main>
+  <script>
+    /* BUNDLE */
+  </script>
+</html>

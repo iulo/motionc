@@ -1,0 +1,91 @@
+{
+  "snapshot": 2,
+  "duration": 2,
+  "loop": true,
+  "easingAt": "end",
+  "rotation": "clockwise",
+  "beforeFirst": "hold",
+  "nodes": [
+    {
+      "id": "16:2894",
+      "name": "Text emphasis",
+      "parentId": null,
+      "animations": {
+        "SCALE_XY": {
+          "baseValue": {
+            "type": "VECTOR",
+            "value": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "timelineDuration": 2,
+          "tracks": [
+            {
+              "id": "scale_xy",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "scale_xy-0",
+                  "timelinePosition": 0,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "scale_xy-1",
+                  "timelinePosition": 0.35,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1.18,
+                      "y": 1.18
+                    }
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                },
+                {
+                  "id": "scale_xy-2",
+                  "timelinePosition": 0.75,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "easing": {
+                    "type": "EASE_IN_AND_OUT"
+                  }
+                },
+                {
+                  "id": "scale_xy-3",
+                  "timelinePosition": 2,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

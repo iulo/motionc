@@ -1,0 +1,28 @@
+{
+  "name": "@motionc/playground",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node demo.mjs && node bindings.mjs && node references/build.mjs",
+    "bindings": "node bindings.mjs",
+    "references": "node references/build.mjs",
+    "verify": "node references/check.mjs",
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "@motionc/figma": "workspace:*",
+    "@motionc/core": "workspace:*",
+    "@motionc/runtime": "workspace:*",
+    "zod": "4.1.12"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0"
+  }
+}

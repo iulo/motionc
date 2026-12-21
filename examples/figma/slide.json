@@ -1,0 +1,54 @@
+{
+  "snapshot": 2,
+  "duration": 1,
+  "loop": true,
+  "easingAt": "end",
+  "rotation": "clockwise",
+  "beforeFirst": "hold",
+  "nodes": [
+    {
+      "id": "123:456",
+      "name": "Horizontal move",
+      "parentId": null,
+      "animations": {
+        "TRANSLATION_X": {
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 0
+          },
+          "timelineDuration": 1,
+          "tracks": [
+            {
+              "id": "translation_x",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "translation_x-0",
+                  "timelinePosition": 0,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "translation_x-1",
+                  "timelinePosition": 1,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 120
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

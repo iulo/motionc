@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.motionc.json
+.env
+.env.*
+.DS_Store
+packages/cli/skills/
+packages/cli/docs/
+*.tgz

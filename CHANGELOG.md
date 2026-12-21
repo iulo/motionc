@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0 — Preview
+
+- Add motionc-optimize and motionc-verify skills, a JS and JSON size comparison script and a tagged release workflow.
+- Export standalone key tables and indexed tracks for custom players, with optional sampling helpers.
+- Add the optional `@motionc/phaser` adapter and low-level `createColumnSampler` for reading a borrowed buffer by track index.
+- Split the pnpm workspace into five packages and two apps. The standalone player is `@motionc/runtime`. The `motionc/runtime` entry remains available in the CLI package.
+
+- Capture Figma Motion with a read-only script, coding skill and local plugin. Verify imported timelines before exporting runtime JSON.
+- Match animation layers to existing UI with `bind`, inspect conflicts and drive registered writers with `bindSampler`.
+- Add the motionc-bind coding skill, a working offline cart demo and a scene graph example.
+- Limit local package contents to compiled modules, declarations, skills and documentation.
+
+- Import a supported CSS keyframes block or a local Figma animation snapshot.
+- Share tracks, compile column-based runtime JSON and verify the exact imported timeline.
+- Use compact `mc` runtime JSON with sparse layers. Rebuild preview assets and deploy them with the matching sampler.
+- Group tracks by timing and easing, reuse interval lookups and resolve single tracks by binding and property.
+- Generate summaries for development and optional byte-exact JSON archives.
+- Compare offline playback with four timelines from Figma’s motion guides and browser pixel tests.
+- Add an offline playback lab for Primer, Material and a modeled Figma preset board, with optional video comparison.
+- Fix continuous Pulse playback and detect frozen views, timing drift and visible differences independently.
+
+The snapshot and archive formats are experimental. Direct Figma URL import is outside this release.

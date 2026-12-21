@@ -1,0 +1,54 @@
+{
+  "snapshot": 2,
+  "duration": 3,
+  "loop": true,
+  "easingAt": "end",
+  "rotation": "clockwise",
+  "beforeFirst": "hold",
+  "nodes": [
+    {
+      "id": "notification",
+      "name": "Delayed fade",
+      "parentId": null,
+      "animations": {
+        "OPACITY": {
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 0
+          },
+          "timelineDuration": 3,
+          "tracks": [
+            {
+              "id": "opacity",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "opacity-0",
+                  "timelinePosition": 2,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "opacity-1",
+                  "timelinePosition": 2.5,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 1
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

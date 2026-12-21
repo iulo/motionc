@@ -1,0 +1,40 @@
+{
+  "name": "@motionc/figma",
+  "version": "0.1.0",
+  "description": "Read and compile Figma Motion snapshots and Dev Mode animation data",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./capture": "./dist/capture.js"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "prepack": "tsc -b",
+    "test": "tsc -b && node --test test/*.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@motionc/core": "workspace:*",
+    "zod": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iulo/motionc.git",
+    "directory": "packages/figma"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

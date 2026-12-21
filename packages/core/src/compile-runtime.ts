@@ -1,0 +1,167 @@
+import { z } from "zod";
+import { parseIR, props, curve, type IR, type Key } from "./ir.js";
+import { shareTracks } from "./optimize.js";
+import { verifyExact } from "./verify.js";
+import type { RuntimeClip, RuntimeLayer } from "@motionc/runtime";
+
+function pool<T>() {
+  const data: T[] = [],
+    ids = new Map<string, number>();
+  function add(value: T) {
+    const key = JSON.stringify(value);
+    const old = ids.get(key);
+    if (old !== undefined) return old;
+    const index = data.push(value) - 1;
+    ids.set(key, index);
+    return index;
+  }
+  return { data, add };
+}
+
+// Reserve short decimal indices for the most frequently referenced rows.
+// Keep stable first-use order on ties and avoid churn unless it saves bytes.
+function rank<T>(rows: T[], refs: number[][], column?: number) {
+  if (rows.length <= 10) return;
+  const counts = rows.map(() => 0);
+  for (const ref of refs) {
+    if (column !== undefined) counts[ref[column]]++;
+    else for (const i of ref) counts[i]++;
+  }
+  const order = rows.map((_, i) => i).sort((a, b) => counts[b] - counts[a]);
+  const saved = order.reduce(
+    (sum, old, i) =>
+      sum + counts[old] * (String(old).length - String(i).length),
+    0,
+  );
+  if (saved <= 0) return;
+  const previous = rows.slice(),
+    ids: number[] = [];
+  order.forEach((old, i) => {
+    rows[i] = previous[old];
+    ids[old] = i;
+  });
+  for (const ref of refs) {
+    if (column !== undefined) ref[column] = ids[ref[column]];
+    else for (let j = 0; j < ref.length; j++) ref[j] = ids[ref[j]];
+  }
+}
+
+export function buildRuntime(source: IR): RuntimeClip {
+  const ir = shareTracks(source);
+  const times = pool<number[]>(),
+    values = pool<number[]>(),
+    easings = pool<number[]>(),
+    curves = pool<Key[2]>();
+  const tracks: RuntimeClip[3] = ir.tracks.map((keys) => [
+    times.add(keys.map((k) => k[0])),
+    values.add(keys.map((k) => k[1])),
+    easings.add(keys.map((k) => curves.add(k[2]))),
+  ]);
+  rank(times.data, tracks, 0);
+  rank(values.data, tracks, 1);
+  rank(easings.data, tracks, 2);
+  rank(curves.data, easings.data);
+
+  const rows = ir.layers.map(({ binding, id, channels }) => {
+    let mask = 0;
+    const refs: number[] = [];
+    props.forEach((prop, i) => {
+      const ref = channels[prop];
+      if (ref !== undefined) {
+        mask |= 1 << i;
+        refs.push(ref);
+      }
+    });
+    return { binding, id, mask, refs };
+  });
+  rank(
+    tracks,
+    rows.map((row) => row.refs),
+  );
+  const layers = rows.map(
+    ({ binding, id, mask, refs }): RuntimeLayer =>
+      id === binding ? [binding, mask, ...refs] : [binding, mask, ...refs, id],
+  );
+  const clip: RuntimeClip = [
+    "mc",
+    ir.loop ? -ir.duration : ir.duration,
+    layers,
+    tracks,
+    times.data,
+    values.data,
+    easings.data,
+    curves.data,
+  ];
+  if (ir.events.length) clip[8] = ir.events;
+  const check = verifyExact(
+    source,
+    expandRuntime(JSON.parse(JSON.stringify(clip))),
+  );
+  if (!check.ok) throw Error("runtime mismatch at " + check.mismatch);
+  return clip;
+}
+
+const index = z.int().nonnegative();
+const column = z.array(z.number()).min(1);
+const schema = z.tuple([
+  z.literal("mc"),
+  z.number().refine((d) => d !== 0),
+  z.array(
+    z.tuple(
+      [
+        z.string(),
+        z
+          .int()
+          .min(1)
+          .max((1 << props.length) - 1),
+      ],
+      z.union([index, z.string()]),
+    ),
+  ),
+  z.array(z.tuple([index, index, index])),
+  z.array(column),
+  z.array(column),
+  z.array(z.array(index).min(1)),
+  z.array(curve),
+  z.array(z.strictObject({ name: z.string(), time: z.number() })).optional(),
+]);
+
+// Offline only. Validate the wire format before checking timeline semantics.
+export function expandRuntime(input: unknown): IR {
+  const [, d, rows, refs, times, values, easings, curves, events = []] =
+    schema.parse(input);
+  for (const row of easings)
+    if (row.some((i) => i >= curves.length)) throw Error("invalid curve index");
+  const tracks = refs.map(([a, b, c], i) => {
+    const time = times[a],
+      value = values[b],
+      ease = easings[c];
+    if (!time || time.length !== value?.length || time.length !== ease?.length)
+      throw Error("invalid columns for track " + i);
+    return time.map((t, j): Key => [t, value[j], curves[ease[j]]]);
+  });
+  const layers = rows.map((row) => {
+    const [binding, mask] = row;
+    const channels: IR["layers"][number]["channels"] = {};
+    let j = 2;
+    props.forEach((prop, i) => {
+      if (!(mask & (1 << i))) return;
+      const ref = row[j++];
+      if (typeof ref !== "number") throw Error("missing track for " + prop);
+      channels[prop] = ref;
+    });
+    const id = row[j] ?? binding;
+    if (typeof id !== "string" || row.length > j + 1)
+      throw Error("invalid layer tail");
+    return { binding, id, channels };
+  });
+  return parseIR({
+    version: 1,
+    duration: Math.abs(d),
+    loop: d < 0,
+    boundary: "hold",
+    events,
+    layers,
+    tracks,
+  });
+}
