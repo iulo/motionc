@@ -88,6 +88,13 @@ argument of `bindUI`, `bindTimeline` or `compileCapture(input, expected, options
   exceeds the budget the entire clip uses exact. These are local property
   budgets. Parent transforms and rendering can amplify screen differences.
   The player tries Newton iteration with bisection for difficult curves.
+  Within a segment, forward steps of up to 8% of its duration can reuse
+  the last solution and inverse slope to predict the next starting point.
+  Each sampler keeps this state per clock. Holds, segment changes and
+  bisection clear it. Backward or larger steps use a fresh prediction.
+  The same time reached through different seeks can produce slightly
+  different floating-point values within the budget. Select `exact` for
+  repeatable values independent of playback history.
 
 Both preserve timestamps, ties, curve definitions, frame indices and events.
 Use `clipPrecision(clip)` or `motionc analyze clip.json` to check the effective mode.

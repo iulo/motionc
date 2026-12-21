@@ -1,6 +1,6 @@
 // Runtime entry. Only imports arithmetic and constants, never the compiler.
 import { clipTime, mix, props, type Prop } from "./timing.js";
-import { prepare } from "./bezier.js";
+import { prepare, type Prediction } from "./bezier.js";
 import type { Curve } from "./timing.js";
 
 export type ClipEvent = { name: string; time: number };
@@ -50,7 +50,7 @@ export function trackIndex(clip: RuntimeClip, binding: string, prop: Prop) {
   return -1;
 }
 
-type Group = {
+type Group = Prediction & {
   times: number[];
   easing: number[];
   columns: number[][];
@@ -59,7 +59,16 @@ type Group = {
 };
 
 function group(times: number[], easing: number[]): Group {
-  return { times, easing, columns: [], ids: [], cursor: 0 };
+  return {
+    times,
+    easing,
+    columns: [],
+    ids: [],
+    cursor: 0,
+    u: 1,
+    t: 0,
+    slope: 0,
+  };
 }
 
 // One interval lookup and eased fraction for all columns on this clock.
@@ -74,9 +83,13 @@ function evaluate(
   let left = g.cursor,
     right = last,
     progress = 0;
-  if (t < times[0]) left = right = 0;
-  else if (t >= times[last]) left = last;
-  else {
+  if (t < times[0]) {
+    left = right = 0;
+    g.u = 1;
+  } else if (t >= times[last]) {
+    left = last;
+    g.u = 1;
+  } else {
     if (!(times[left] <= t && t < times[left + 1])) {
       // Try the next interval, then find the last key <= t, including ties.
       if (left + 2 <= last && times[left + 1] <= t && t < times[left + 2])
@@ -90,12 +103,13 @@ function evaluate(
         }
       }
       g.cursor = left;
+      g.u = 1;
     }
     right = left + 1;
     if (g.columns.length !== 1 || g.columns[0][left] !== g.columns[0][right]) {
       const u = (t - times[left]) / (times[right] - times[left]);
       const solve = curves[g.easing[left]];
-      progress = solve ? solve(u) : u;
+      progress = solve ? solve(u, g) : u;
     }
   }
   for (let i = 0; i < g.columns.length; i++) {

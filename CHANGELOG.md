@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Reuse Bézier predictions for small forward steps in balanced playback. For history-independent sampling use `exact`.
 * Runtime builds now default to balanced precision. Choose `--precision exact` for strict numeric parity. Unmarked clips retain exact playback.
 
 ## [0.3.0](https://github.com/iulo/motionc/compare/v0.2.0...v0.3.0) (2026-12-21)
