@@ -1,26 +1,17 @@
 # Changelog
 
-## [0.4.0](https://github.com/iulo/motionc/compare/v0.3.0...v0.4.0) (2026-12-21)
+## [0.4.0](https://github.com/iulo/motionc/compare/v0.3.0...v0.4.0)
 
-### Features
+### Precision and compatibility
 
-* support balanced and exact precision for runtime clips ([29dee27](https://github.com/iulo/motionc/commit/29dee27ba838f36a9d1ac44ff644294d63d7c72e))
+- Runtime builds now default to `balanced`. Use `--precision exact` to preserve the original numeric values and reference interpolation. Existing unmarked clips still play in exact mode.
+- Balanced builds select shorter values when they improve compression within the error budget. Local error limits can reach 0.1 units or degrees and 0.001 for scale or opacity. Rebuild earlier balanced clips from source before verification.
 
-### Performance Improvements
+### Playback and packaging
 
-* **runtime:** reuse Bézier predictions for short balanced forward steps ([3461793](https://github.com/iulo/motionc/commit/3461793407e28834bf6b5d74b11bdac516ad43f0))
-* **runtime:** share Bézier prediction and verify centered dyadic intervals ([f6f2a41](https://github.com/iulo/motionc/commit/f6f2a41c048c0226df6dacca311a3e44d6268459))
-* **runtime:** skip held tracks and seed balanced easing from shared tables ([8e1d060](https://github.com/iulo/motionc/commit/8e1d060ebbdb8fd5e96126220aa9b734bac4dbb7))
-
-## Unreleased
-
-* Reduce compressed host track lists by separating timing from values when it saves space. The default key layout retains exact numeric values and easing labels.
-
-* Balanced builds can shorten decimals when compression improves. Local error limits can reach 0.1 units or degrees and 0.001 scale or opacity. Rebuild older balanced clips from source before verifying with this version.
-
-* Use shared 64-point Bézier tables to seed balanced playback independently of seek history.
-* Resolve easing functions during setup and skip tracks that remain before their first key or after their last key.
-* Runtime builds now default to balanced precision. Choose `--precision exact` for strict numeric parity. Unmarked clips retain exact playback.
+- Balanced Bézier sampling uses shared 64-point tables to seed Newton iteration. Results are independent of playback history.
+- The sampler resolves easing functions at setup, handles single tracks directly and skips tracks that remain on the same held value outside their key range.
+- The compiler can store timing and value columns separately to reduce compressed host track size while preserving numeric values and easing labels.
 
 ## [0.3.0](https://github.com/iulo/motionc/compare/v0.2.0...v0.3.0) (2026-12-21)
 
