@@ -1,4 +1,4 @@
-// Preserve the original motionc/runtime entry point.
+// Expose the standalone player through @motionc/cli/runtime.
 export {
   createSampler,
   createColumnSampler,

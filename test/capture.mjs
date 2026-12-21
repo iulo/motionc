@@ -17,8 +17,8 @@ import {
   bindUI,
   importFigma,
   verifyExact,
-} from "motionc";
-import { figmaLink } from "motionc/figma-link";
+} from "@motionc/cli";
+import { figmaLink } from "@motionc/cli/figma-link";
 
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
 const url = "https://www.figma.com/design/abc/Frame?node-id=1-380&t=foo";

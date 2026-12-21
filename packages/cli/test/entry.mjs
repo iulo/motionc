@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
-import { createSampler } from "motionc/runtime";
+import { createSampler } from "@motionc/cli/runtime";
 import { createSampler as standalone } from "@motionc/runtime";
 
 test("CLI entry reads the example and keeps the runtime subpath", () => {

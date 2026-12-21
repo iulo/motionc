@@ -63,7 +63,7 @@ def package(path, directory, version):
             scan(data)
             if name == "package.json":
                 obj = json.loads(data)
-                expected = "motionc" if directory == "cli" else "@motionc/" + directory
+                expected = "@motionc/" + directory
                 check(obj["name"] == expected and obj["version"] == version and not obj.get("private"),
                       "Unexpected package identity")
                 check(obj["repository"]["url"] == "git+https://github.com/iulo/motionc.git",
@@ -88,11 +88,13 @@ def bundle(paths):
 
 
 def main(tag):
+    cli_only = tag.startswith("cli-")
+    tag = tag.removeprefix("cli-")
     check(re.fullmatch(r"v\d+\.\d+\.\d+", tag), "Expected vX.Y.Z")
     sources()
     assets = {}
     for directory in PACKAGES:
-        name = "motionc" if directory == "cli" else "motionc-" + directory
+        name = "motionc-" + directory
         file = Path("dist/packages") / f"{name}-{tag[1:]}.tgz"
         package(file, directory, tag[1:])
         assets[file.name] = file.read_bytes()
@@ -102,13 +104,16 @@ def main(tag):
     for app, files in [("figma-plugin", ("manifest.json", "code.js", "ui.html")),
                        ("playground", ("demo.html", "bindings.html", "references.html"))]:
         assets[f"motionc-{app}.zip"] = bundle([(f"apps/{app}/dist/{f}", f) for f in files] + [("LICENSE", "LICENSE")])
+    if cli_only:
+        filename = f"motionc-cli-{tag[1:]}.tgz"
+        assets = {filename: assets[filename]}
     output = Path("dist/release")
     output.mkdir(exist_ok=False)
     for name, data in assets.items():
         (output / name).write_bytes(data)
     (output / "SHA256SUMS").write_text("".join(
         f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(assets.items())))
-    print("Release snapshot and eight artifacts checked")
+    print(f"Release snapshot checked, {len(assets)} artifacts selected")
 
 
 if __name__ == "__main__":

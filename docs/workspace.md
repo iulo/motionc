@@ -31,8 +31,8 @@ full CLI install may need registry access for Zod.
   using Zod. It handles CSS input, optimization, verification and binding.
 - `@motionc/figma` adapts Figma inputs to the core. The plugin sandbox
   imports only `@motionc/figma/capture`. The UI handles compilation.
-- `motionc` contains the CLI, archive support and the existing combined API.
-  `motionc/runtime` forwards to the standalone player. Run
+- `@motionc/cli` contains the CLI, archive support and the existing combined API.
+  `@motionc/cli/runtime` forwards to the standalone player. Run
   `pnpm exec motionc --help` after building. Packaging copies all four skills
   and supporting guides from the workspace into the CLI archive.
 
@@ -82,6 +82,8 @@ own package name. Never ship a workspace directory as an npm tarball.
 
 Align the versions of all five packages and their workspace dependencies, update the changelog and review the source snapshot. Push a matching `vX.Y.Z` tag from a tested commit. The Release workflow tests the code, inspects the source and archives, installs the exact tarballs in clean consumers, and publishes a GitHub Release with checksums. An existing GitHub Release must match byte for byte. If a single staging request fails, select **Run workflow** on main, choose the failed package and supply the original release tag and that archive's SHA256 from the reviewed release. This downloads the existing archive without rebuilding or resubmitting siblings. Check that the package is absent from the npm staging queue before retrying. Leave the package selector at its default for a normal tag run.
 
-On first publication, configure a short-lived, stage-only npm credential in the repository secret `NPM_STAGE_TOKEN`. It must cover the CLI and scoped packages. Staging new package names can create public placeholders. Review the submissions on npm and approve the packages with two-factor authentication, starting with runtime, then core, Figma, Phaser and CLI. If names are missing and this secret is absent, the workflow records npm as pending and makes no submissions.
+Use a `cli-vX.Y.Z` tag for a separate CLI release at an aligned workspace version. All four sibling packages must already be available at that version on npm. The workflow tests all packages, attaches only the CLI archive and checksums to a separate GitHub Release, keeps the main release as latest and submits only `@motionc/cli`.
+
+On first publication, configure a short-lived, stage-only npm credential in the repository secret `NPM_STAGE_TOKEN`. It must cover the five packages under the motionc scope. Staging new package names can create public placeholders. Review the submissions on npm and approve the packages with two-factor authentication, starting with runtime, then core, Figma, Phaser and CLI. If names are missing and this secret is absent, the workflow records npm as pending and makes no submissions.
 
 Once the packages exist, configure a trusted publisher for each package on npm with the repository owner, repository name and `release.yml` workflow, allowing publish. Remove the staging secret to switch to OIDC. The job then publishes the verified tarballs directly and skips versions whose integrity already matches. A conflicting version stops the job. GitHub Release availability and npm registry availability are separate checks.

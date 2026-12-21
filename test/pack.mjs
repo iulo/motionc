@@ -13,7 +13,7 @@ import {
   verify,
   importFigma,
   parseIR,
-} from "motionc";
+} from "@motionc/cli";
 
 function fixture() {
   const fade = JSON.parse(readFileSync("examples/pulse.json", "utf8")).nodes[0]

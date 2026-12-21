@@ -6,13 +6,22 @@
 
 **0.1.0 预览版** · Node.js 22+ · pnpm 10 · MIT · 安装依赖后可离线使用
 
+## 安装命令行工具
+
+```sh
+npm install -D @motionc/cli
+npm exec -- motionc --help
+```
+
+只需播放动画时，安装 `@motionc/runtime` 即可。
+
 ## 工作区
 
 在根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm run build`。播放器、编译器、Figma 适配、[Phaser 适配](packages/phaser/README.md) 和 CLI 分别位于 `packages/` 下，插件和演示页位于 `apps/` 下。[构建与打包说明](docs/workspace.md)
 
 ## 编程助手技能
 
-CLI 安装包的 `node_modules/motionc/skills/` 里包含四个技能。把需要的目录完整复制或链接到编程助手的技能目录，保留其中的脚本。播放器运行时无需调用模型。
+CLI 安装包的 `node_modules/@motionc/cli/skills/` 里包含四个技能。把需要的目录完整复制或链接到编程助手的技能目录，保留其中的脚本。播放器运行时无需调用模型。
 
 - [motionc-capture](skills/motionc-capture/SKILL.md) 从设计文件或本地快照提取关键帧。
 - [motionc-bind](skills/motionc-bind/SKILL.md) 将图层绑定到已有 UI 组件。

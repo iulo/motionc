@@ -5,7 +5,7 @@ description: Capture Figma Motion from a Figma Design node link, selection or sa
 
 # Capture one animation
 
-Locate the motionc CLI in the checkout containing this skill (resolve symlinks) or the consuming project's dependency. Use `node /path/to/checkout/packages/cli/dist/cli.js` from a checkout or `node /path/to/node_modules/motionc/dist/cli.js` from the installed CLI package for `motionc` below. Build with `pnpm --filter motionc... run build` in the installed source checkout if needed. Keep temporary design data outside published code. Use a fresh private directory for each capture.
+Locate the motionc CLI in the checkout containing this skill (resolve symlinks) or the consuming project's dependency. Use `node /path/to/checkout/packages/cli/dist/cli.js` from a checkout or `node /path/to/node_modules/@motionc/cli/dist/cli.js` from the installed CLI package for `motionc` below. Build with `pnpm --filter @motionc/cli... run build` in the installed source checkout if needed. Keep temporary design data outside published code. Use a fresh private directory for each capture.
 
 ## Read the source
 

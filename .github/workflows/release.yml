@@ -1,14 +1,14 @@
 name: Release
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'cli-v*']
   workflow_dispatch:
     inputs:
       retry_package:
         description: On main, retry one failed staging submission
         type: choice
         default: none
-        options: [none, motionc, '@motionc/runtime', '@motionc/core', '@motionc/figma', '@motionc/phaser']
+        options: [none, '@motionc/cli', '@motionc/runtime', '@motionc/core', '@motionc/figma', '@motionc/phaser']
       release_tag:
         description: Existing release tag for single-package retry
         type: string
@@ -42,8 +42,8 @@ jobs:
       - run: pnpm run test:pixels
       - run: pnpm run test:references
       - run: pnpm run pack:all
+      - run: node tools/check-packages.mjs dist/packages
       - run: python3 tools/release.py "$GITHUB_REF_NAME"
-      - run: node tools/check-packages.mjs dist/release
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release
@@ -71,6 +71,11 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/previous"
             diff -qr . "$RUNNER_TEMP/previous"
+          elif [[ "$GITHUB_REF_NAME" == cli-v* ]]; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+              --title "@motionc/cli ${GITHUB_REF_NAME#cli-}" \
+              --notes "Scoped CLI package with the motionc command and four skills. Verify the archive with SHA256SUMS." \
+              ./motionc-cli-*.tgz SHA256SUMS
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "motionc $GITHUB_REF_NAME" \
               --notes "Five npm archives, four coding assistant skills, the local Figma plugin and offline demos. Verify downloads with SHA256SUMS. See CHANGELOG.md for changes." \
@@ -123,10 +128,12 @@ jobs:
           DIGEST: ${{ inputs.archive_sha256 }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$TAG" =~ ^(cli-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
-          [[ "$PACKAGE" =~ ^(motionc|@motionc/(core|figma|phaser|runtime))$ ]]
-          file="${PACKAGE##@}-${TAG#v}.tgz"
+          [[ "$PACKAGE" =~ ^@motionc/(cli|core|figma|phaser|runtime)$ ]]
+          [[ "$TAG" != cli-v* || "$PACKAGE" == @motionc/cli ]]
+          version="${TAG#cli-}"
+          file="${PACKAGE##@}-${version#v}.tgz"
           file="${file//\//-}"
           gh release download "$TAG" -p "$file" -p SHA256SUMS
           grep -Fx "$DIGEST  $file" SHA256SUMS | sha256sum -c -
@@ -135,7 +142,7 @@ jobs:
           import { readFileSync, appendFileSync } from "node:fs";
           import { createHash } from "node:crypto";
           const m = JSON.parse(readFileSync("manifest.json"));
-          if (m.name !== process.env.PACKAGE || "v" + m.version !== process.env.TAG ||
+          if (m.name !== process.env.PACKAGE || "v" + m.version !== process.env.TAG.replace(/^cli-/, "") ||
               m.publishConfig?.registry !== "https://registry.npmjs.org/" || m.private)
             throw Error("Release metadata mismatch");
           const res = await fetch("https://registry.npmjs.org/" + m.name.replace("/", "%2f"));

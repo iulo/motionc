@@ -13,15 +13,15 @@ Open `apps/playground/dist/bindings.html` directly. Inspect `apps/playground/dis
 each layer was resolved. The deployable animation is `apps/playground/dist/bindings.runtime.json`.
 The input is an original, hand-authored Figma-format snapshot.
 
-For a separate app, [pack the workspace](workspace.md) and install the four local
-tarballs together for CLI development. Use `./node_modules/.bin/motionc` there
-in place of `pnpm exec motionc`. Client code only needs `@motionc/runtime`.
+For a separate app, run `npm install -D @motionc/cli`. Use
+`./node_modules/.bin/motionc` there in place of `pnpm exec motionc`.
+Client code only needs `@motionc/runtime`.
 
 ## Ask a coding assistant
 
 Give your assistant access to the component and a local snapshot. Point it at
 `skills/motionc-bind/SKILL.md` in the checkout, or at the same path under
-`node_modules/motionc`. A request you can adapt follows.
+`node_modules/@motionc/cli`. A request you can adapt follows.
 
 > Follow skills/motionc-bind/SKILL.md. Connect add.json to the existing cart
 > in src/Cart.tsx. Infer targets from real refs and write targets.json. Run bind,
@@ -106,7 +106,7 @@ teardown and restoration of owned CSS properties. `panel.mjs` pairs with
 in radians. Run `pnpm test` for both mappings and `pnpm run test:pixels` for the
 Chrome interaction test.
 
-At build time, `bindUI(source, format, targets)` from `motionc` returns
+At build time, `bindUI(source, format, targets)` from `@motionc/cli` returns
 `{report, clip}`. A mapping conflict returns a null clip. Invalid input throws.
 The compiler changes only the binding names, verifies the serialized result,
 then reverses the name substitution to check the original timeline. A direct

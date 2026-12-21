@@ -257,7 +257,7 @@ handoff. Keep the original capture or a verified .motionc.json archive for reimp
   Programmatic consumers should resolve channels in the track file.
 
 ```js
-import { tracksByBinding } from "motionc";
+import { tracksByBinding } from "@motionc/cli";
 const channels = tracksByBinding(JSON.parse(tracksText)).get("orb");
 if (!channels) throw Error("missing orb");
 // Resolve at setup. Keep the existing component, clock and layout.
@@ -302,7 +302,7 @@ against the actual target before relying on native playback equivalence.
 ## Core
 
 ```js
-import { importCSS, sample, shareTracks, verifyExact, build, parseIR } from 'motionc'
+import { importCSS, sample, shareTracks, verifyExact, build, parseIR } from '@motionc/cli'
 const clip = importCSS('@keyframes glow { from {opacity:0} to {opacity:1} }', 800)
 const compact = shareTracks(clip)
 if (!verifyExact(clip, compact).ok) throw Error('mismatch')

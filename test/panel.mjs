@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { mountPanel } from "../examples/bindings/panel.mjs";
-import { bindUI } from "motionc";
+import { bindUI } from "@motionc/cli";
 import design from "../examples/bindings/add.json" with { type: "json" };
 import targets from "../examples/bindings/panel-targets.json" with { type: "json" };
 const { clip } = bindUI(design, "figma", targets);

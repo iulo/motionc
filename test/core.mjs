@@ -7,7 +7,7 @@ import {
   verify,
   importCSS,
   importFigma,
-} from "motionc";
+} from "@motionc/cli";
 import { readFileSync } from "node:fs";
 const read = (name) => readFileSync("examples/" + name, "utf8");
 const make = (frames, loop = false) =>
