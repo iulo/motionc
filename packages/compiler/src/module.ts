@@ -1,3 +1,4 @@
+import { deflateSync, strToU8 } from "fflate";
 import { parseIR, type IR } from "./ir.js";
 
 // Custom host easing labels stay opaque. A missing easing is distinct from
@@ -129,6 +130,9 @@ function emit(table: TrackTable, layout: TrackLayout, list: boolean): string {
     const e = keys.map((k) => k[2] ?? null);
     return `{d:${literal(d)},e:${literal(e)},start:${literal(d[0])},end:${literal(d.at(-2))},first:${literal(d[1])},last:${literal(d.at(-1))}}`;
   });
+  // Keep the same time safety checks for both packed representations.
+  const clocks: number[] = [];
+  let canSplit = list && !indexed && rows.length > 0;
   const compact = rows.map(({ keys }, i) => {
     const raw = plainRows[i];
     const pairs: number[] = [];
@@ -142,8 +146,11 @@ function emit(table: TrackTable, layout: TrackLayout, list: boolean): string {
         !Number.isSafeInteger(code) ||
         code % radix !== id ||
         previous + Math.floor(code / radix) !== time
-      )
+      ) {
+        canSplit = false;
         return raw;
+      }
+      if (canSplit) clocks.push(code);
       pairs.push(code, value);
       previous = time;
     }
@@ -187,7 +194,65 @@ function emit(table: TrackTable, layout: TrackLayout, list: boolean): string {
   }
   const plain = render(false),
     packed = render(true);
-  return packed.length < plain.length ? packed : plain;
+  const original = packed.length < plain.length ? packed : plain;
+  if (!canSplit) return original;
+
+  // A single clock stream, with each value row defining its track length.
+  // Keep the import-time decoder local so generated host code can be embedded.
+  const order = layers[0].entries.map(({ id }) => id);
+  const values = rows.map(({ keys }) => keys.map((key) => key[1]));
+  // A repeated row is just the position of its first appearance. Avoid
+  // emitting a separate index for every row when repeats are sparse.
+  const init = `export default (()=>{const c=${literal(pool)},a=${literal(clocks)};let h=0;`;
+  function columns(scaled: boolean) {
+    const data = scaled ? values.map(integerRow) : values;
+    const value = scaled ? "y[i]/y[0]" : "y[i]";
+    const loop =
+      `let t=0,b=[];for(let i=${scaled ? 1 : 0};i<y.length;i++){let n=a[h++],e=n%${radix},` +
+      `k=[t+=Math.floor(n/${radix}),${value}];if(e)k.push(c[e]);b.push(k)}`;
+    if (order.length === rows.length)
+      return init + `return ${literal(data)}.map(y=>{${loop}return b})})();\n`;
+    const first: number[] = [];
+    const stream = order.map((id, i) => {
+      if (first[id] === undefined) first[id] = i;
+      return first[id] === i ? data[id] : first[id];
+    });
+    return (
+      init +
+      `const rows=[];for(const y of ${literal(stream)}){` +
+      `if(typeof y==="number"){rows.push(rows[y]);continue}${loop}rows.push(b)}return rows})();\n`
+    );
+  }
+  const baseline = strToU8(original);
+  let best = original,
+    score: number | undefined;
+  for (const scaled of [false, true]) {
+    const candidate = columns(scaled);
+    const bytes = strToU8(candidate);
+    if (bytes.length > baseline.length) continue;
+    score ??= deflateSync(baseline, { level: 9 }).length;
+    const size = deflateSync(bytes, { level: 9 }).length;
+    if (size < score) {
+      score = size;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+// Verify the actual division used at import, including the sign of zero.
+// Rows without a short, exact decimal representation stay unscaled.
+function integerRow(values: number[]) {
+  for (let scale = 1; scale <= 1e6; scale *= 10) {
+    const ints = values.map((v) => Math.round(v * scale));
+    if (
+      ints.every(
+        (n, i) => Number.isSafeInteger(n) && Object.is(n / scale, values[i]),
+      )
+    )
+      return [scale, ...ints];
+  }
+  return [1, ...values];
 }
 
 // Keep generated code free of dependencies. The indexed path converts

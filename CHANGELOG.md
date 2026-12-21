@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Reduce compressed host track lists by separating timing from values when it saves space. The default key layout retains exact numeric values and easing labels.
+
 * Balanced builds can shorten decimals when compression improves. Local error limits can reach 0.1 units or degrees and 0.001 scale or opacity. Rebuild older balanced clips from source before verifying with this version.
 
 * Reuse Bézier predictions for small forward steps in balanced playback. For history-independent sampling use `exact`.

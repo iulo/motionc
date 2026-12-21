@@ -150,3 +150,47 @@ test("reject invalid tracks and unknown layouts before emission", () => {
   // @ts-expect-error Invalid JavaScript input must also fail at runtime.
   assert.throws(() => emitTrackModule(null));
 });
+
+test("split clocks preserve shared rows, wide easing indices and exact decimal values", async () => {
+  for (const divisor of [1, 10]) {
+    const rows: HostTrack[] = Array.from({ length: 96 }, (_, j) =>
+      Array.from(
+        { length: 32 },
+        (_, i) =>
+          [
+            i * 16,
+            ((j * 271 + i * 37) % 1709) / divisor,
+            "ease" + (i % 12),
+          ] as const,
+      ),
+    );
+    if (divisor === 10) {
+      rows.splice(3, 0, rows[0], rows[0]);
+      rows.push(rows[2], [
+        [0, -0],
+        [0, 1.005],
+        [32, Math.PI],
+        [48, Number.MAX_VALUE],
+      ]);
+      rows.push(rows[7]);
+    }
+    const source = emitTrackList(rows);
+    assert.match(source, /let h=0/);
+    assert.equal(source.includes("y[i]/y[0]"), divisor === 10);
+    const result = (await evaluate(source)).default;
+    assert.deepEqual(result, rows);
+    if (divisor === 10) {
+      assert.equal(result[3], result[0]);
+      assert.equal(result[4], result[0]);
+      assert.equal(result.at(-3), result[2]);
+      assert.equal(result.at(-1), result[7]);
+    }
+    assert.equal(emitTrackList(rows), source);
+    for (const time of [-0, 0.5, Number.MAX_SAFE_INTEGER]) {
+      const mixed: HostTrack[] = [...rows, [[time, 1]]];
+      const fallback = emitTrackList(mixed);
+      assert.doesNotMatch(fallback, /let h=0/);
+      assert.deepEqual((await evaluate(fallback)).default, mixed);
+    }
+  }
+});
