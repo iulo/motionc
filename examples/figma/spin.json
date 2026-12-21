@@ -1,0 +1,112 @@
+{
+  "snapshot": 2,
+  "duration": 10,
+  "loop": true,
+  "easingAt": "end",
+  "rotation": "clockwise",
+  "beforeFirst": "hold",
+  "nodes": [
+    {
+      "id": "1:380",
+      "name": "Spin and scale",
+      "parentId": null,
+      "animations": {
+        "ROTATION": {
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 0
+          },
+          "timelineDuration": 10,
+          "tracks": [
+            {
+              "id": "rotation",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "rotation-0",
+                  "timelinePosition": 0,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "rotation-1",
+                  "timelinePosition": 10,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 360
+                  },
+                  "easing": {
+                    "type": "CUSTOM_CUBIC_BEZIER",
+                    "easingFunctionCubicBezier": {
+                      "x1": 0.5,
+                      "y1": 0,
+                      "x2": 0.5,
+                      "y2": 1
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "SCALE_XY": {
+          "baseValue": {
+            "type": "VECTOR",
+            "value": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "timelineDuration": 10,
+          "tracks": [
+            {
+              "id": "scale_xy",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "scale_xy-0",
+                  "timelinePosition": 0,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "scale_xy-1",
+                  "timelinePosition": 10,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "easing": {
+                    "type": "CUSTOM_CUBIC_BEZIER",
+                    "easingFunctionCubicBezier": {
+                      "x1": 0.5,
+                      "y1": 0,
+                      "x2": 0.5,
+                      "y2": 1
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "name": "@motionc/core",
+  "version": "0.1.0",
+  "description": "Validate, sample and compile motion timelines",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./sample": "./dist/sample.js",
+    "./css": "./dist/css.js"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "prepack": "tsc -b",
+    "test": "tsc -b && node --test test/*.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@motionc/runtime": "workspace:*",
+    "zod": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iulo/motionc.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "nodes": [
+    {
+      "nodeId": "orb",
+      "codeSnippets": {
+        "css": "@property --rotate-transform { syntax: '<angle>'; initial-value: 0rad; inherits: false; } transform: rotate(var(--rotate-transform)); animation: turn 2s linear, slide 2s linear; animation-iteration-count: infinite; @keyframes turn { 0% { --rotate-transform: 0rad; } 100% { --rotate-transform: 3.141592653589793rad; } } @keyframes slide { 0% { translate: 0px 2px; animation-timing-function: ease-in; } 100% { translate: 12px 6px; } }"
+      }
+    }
+  ],
+  "timelineCohorts": [
+    {
+      "rootNodeId": "scene",
+      "durationMs": 2000,
+      "loopMode": "loop",
+      "memberNodeIds": ["orb"]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "width": 160,
+  "height": 120,
+  "background": "#172135",
+  "times": [0, 250, 500, 1000, 1375, 1999, 2000, 2001],
+  "layers": [
+    {
+      "id": "window",
+      "width": 104,
+      "height": 84,
+      "matrix": [1, 0, 0, 1, 28, 18],
+      "clip": true,
+      "mask": { "type": "ellipse", "x": 0, "y": 0, "width": 104, "height": 84 },
+      "children": [
+        {
+          "id": "orb",
+          "width": 72,
+          "height": 40,
+          "matrix": [1, 0, 0, 1, 14, 21],
+          "pivot": [18, 20],
+          "fill": "#20b79d",
+          "children": [
+            {
+              "id": "stripe",
+              "width": 12,
+              "height": 40,
+              "matrix": [1, 0, 0, 1, 48, 0],
+              "fill": "#ffdb74"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,328 @@
+{
+  "snapshot": 2,
+  "duration": 1.2,
+  "loop": false,
+  "easingAt": "end",
+  "beforeFirst": "hold",
+  "rotation": "clockwise",
+  "nodes": [
+    {
+      "id": "10:1",
+      "name": "Bag icon",
+      "parentId": null,
+      "animations": {
+        "ROTATION": {
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 0
+          },
+          "timelineDuration": 1.2,
+          "tracks": [
+            {
+              "id": "ROTATION",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "k0",
+                  "timelinePosition": 0,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "k1",
+                  "timelinePosition": 0.14,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": -18
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                },
+                {
+                  "id": "k2",
+                  "timelinePosition": 0.27,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 9
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                },
+                {
+                  "id": "k3",
+                  "timelinePosition": 0.44,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "SCALE_XY": {
+          "baseValue": {
+            "type": "VECTOR",
+            "value": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "timelineDuration": 1.2,
+          "tracks": [
+            {
+              "id": "SCALE_XY",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "k0",
+                  "timelinePosition": 0,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "k1",
+                  "timelinePosition": 0.14,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1.18,
+                      "y": 1.18
+                    }
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                },
+                {
+                  "id": "k2",
+                  "timelinePosition": 0.3,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "10:2",
+      "name": "Quantity",
+      "parentId": null,
+      "animations": {
+        "SCALE_XY": {
+          "baseValue": {
+            "type": "VECTOR",
+            "value": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "timelineDuration": 1.2,
+          "tracks": [
+            {
+              "id": "SCALE_XY",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "k0",
+                  "timelinePosition": 0.1,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "k1",
+                  "timelinePosition": 0.24,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                },
+                {
+                  "id": "k2",
+                  "timelinePosition": 0.44,
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "10:3",
+      "name": "Item added",
+      "parentId": null,
+      "animations": {
+        "OPACITY": {
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 0
+          },
+          "timelineDuration": 1.2,
+          "tracks": [
+            {
+              "id": "OPACITY",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "k0",
+                  "timelinePosition": 0,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "k1",
+                  "timelinePosition": 0.18,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 1
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                },
+                {
+                  "id": "k2",
+                  "timelinePosition": 0.93,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 1
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                },
+                {
+                  "id": "k3",
+                  "timelinePosition": 1.2,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "TRANSLATION_Y": {
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 10
+          },
+          "timelineDuration": 1.2,
+          "tracks": [
+            {
+              "id": "TRANSLATION_Y",
+              "keyframeOperation": "SET",
+              "keyframes": [
+                {
+                  "id": "k0",
+                  "timelinePosition": 0,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 10
+                  },
+                  "easing": {
+                    "type": "LINEAR"
+                  }
+                },
+                {
+                  "id": "k1",
+                  "timelinePosition": 0.2,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                },
+                {
+                  "id": "k2",
+                  "timelinePosition": 0.93,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                },
+                {
+                  "id": "k3",
+                  "timelinePosition": 1.2,
+                  "value": {
+                    "type": "FLOAT",
+                    "value": -6
+                  },
+                  "easing": {
+                    "type": "EASE_OUT"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
