@@ -2,6 +2,40 @@
 
 Run these examples from the repository root with Node.js 22+ and pnpm 10. See the [quick start](../README.md).
 
+## Install coding assistant skills
+
+Install `@motionc/cli` as a dev dependency, then run these from the project
+where you want the skills. For a one-off install without a local dependency,
+use `npx @motionc/cli@latest skills install` instead. npm may download the CLI.
+The installer itself reads only the files shipped with the CLI.
+
+```sh
+npx motionc skills list
+npx motionc skills install --dry-run
+npx motionc skills install
+npx motionc skills install capture bind --agent claude
+npx motionc skills install optimize verify --agent cursor --global
+```
+
+With no names, `install` copies all four skills. Accepts short names or full
+names such as `motionc-bind`. The default is the current directory, including
+when run in a monorepo subdirectory. With `--global` the base is your home
+directory. Choose one agent per invocation.
+
+| Agent | Directory relative to the base |
+| --- | --- |
+| `codex` (default), `grok` | `.agents/skills/` |
+| `claude` | `.claude/skills/` |
+| `cursor` | `.cursor/skills/` |
+
+The JSON result lists the destination, selected skills and files written
+(or planned for `--dry-run`). The optimizer includes `scripts/size.mjs`.
+Matching files are skipped. A conflicting file or a symbolic link on a
+destination path stops the install before copying. For upgrades, review
+and move any conflicting local copy aside before reinstalling. Remove only
+the skill folders you installed to uninstall them. Start a new assistant
+session if it has already scanned for skills.
+
 ## Run from this directory
 
 ```sh

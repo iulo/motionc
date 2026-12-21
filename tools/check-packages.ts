@@ -145,10 +145,17 @@ try {
     !read(join(full.cwd, "package-lock.json")).packages["node_modules/motionc"],
   );
   const mc = join(full.cwd, "node_modules/.bin/motionc");
-  const size = join(
-    full.cwd,
-    "node_modules/@motionc/cli/skills/motionc-optimize/scripts/size.mjs",
-  );
+  // Exercise the actual npm bin from outside the source tree.
+  full.run(mc, ["skills", "install"]);
+  const installed = join(full.cwd, ".agents/skills");
+  for (const key of ["capture", "bind", "optimize", "verify"]) {
+    const entry = "motionc-" + key + "/SKILL.md";
+    assert.deepEqual(
+      readFileSync(join(installed, entry)),
+      readFileSync(join("skills", entry)),
+    );
+  }
+  const size = join(installed, "motionc-optimize/scripts/size.mjs");
   const roots = ["base", "candidate"].map((id, i) => {
     const dir = join(full.cwd, id);
     mkdirSync(dir);

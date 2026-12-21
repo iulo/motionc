@@ -11,8 +11,24 @@ npm exec -- motionc build timeline.json --target runtime -o clip.json
 npm exec -- motionc verify timeline.json clip.json --exact
 ```
 
-The CLI includes four coding assistant skills under
-`node_modules/@motionc/cli/skills/`. See `docs/reference.md` in the installed
-package for the input formats and supported CSS subset.
+## Install coding assistant skills
+
+From your app directory, run `npx motionc skills install` to copy the four
+bundled skills into `.agents/skills/`. This step is optional and offline.
+
+```sh
+npx motionc skills list
+npx motionc skills install --dry-run
+npx motionc skills install capture bind --agent claude
+npx motionc skills install --agent codex --global
+```
+
+The default is project scope. Use `--global` for your home directory.
+Codex and Grok use `.agents/skills/`, Claude Code uses `.claude/skills/`,
+and Cursor uses `.cursor/skills/`. Repeating an install skips matching files.
+Move conflicting files aside before trying again.
+
+See `docs/reference.md` in the installed package for the input formats and
+supported CSS subset.
 
 For playback, install `@motionc/runtime` or the `@motionc/phaser` adapter.

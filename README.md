@@ -1,187 +1,156 @@
 # motionc
 
-[中文](README.zh-CN.md) · [CLI and format reference](docs/reference.md) · [Changelog](CHANGELOG.md)
+[简体中文](README.zh-CN.md) · [Try the offline demo](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip) · [Figma plugin](https://github.com/iulo/motionc/releases/latest/download/motionc-figma-plugin.zip) · [Assistant skills](#with-a-coding-assistant) · [CLI reference](docs/reference.md)
 
-Compile animation timelines into compact JSON and play them on existing UI
-components. The app keeps its own layout, artwork, events and clock. A small
-TypeScript sampler returns the property values to apply at any time.
+**Play Figma Motion or CSS keyframes on UI you already built.** Compile the
+animation to a JSON file, then use a small, dependency-free player to update
+your DOM elements or Phaser objects.
 
-**0.1.2 preview** · Node.js 22+ · pnpm 10 · MIT · Offline after installation
+Imagine an **Add to bag** button. A click adds one item. The bag tilts, the
+count pops and a confirmation fades out. You can replay the entire animation
+without adding another item. Your code owns the cart. motionc supplies the
+rotation, scale and opacity at each point in time.
 
-## Install the CLI
+> **See it without installing anything**
+>
+> [Download the playground ZIP](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip), unzip it and open **`bindings.html`**.
+> Click **Add to bag**, then **Replay motion**. The count stays at 1.
+> Click **Disconnect** and add another item. The count reaches 2 without animation.
 
-```sh
-npm install -D @motionc/cli
-npm exec -- motionc --help
-```
+## Run the shopping bag example
 
-For playback alone, install `@motionc/runtime`.
-
-## Workspace
-
-For source development use Node 22.18+ on the 22.x line or Node 24+.
-Run `pnpm install --frozen-lockfile` and `pnpm run build` at the repository root.
-The five packages are [runtime](packages/runtime), [core](packages/core),
-[Figma](packages/figma), [Phaser](packages/phaser) and [motionc CLI](packages/cli). Both applications
-have their own build and test commands. See [workspace and packaging](docs/workspace.md).
-
-For Phaser, [bind a compiled clip](packages/phaser/README.md) with
-`play(scene, clip, { dot: sprite })` or drive it with your own clock using
-`bindPhaser(clip, { dot: sprite })`.
-
-## Coding assistant skills
-
-The CLI ships these folders under `node_modules/@motionc/cli/skills/`. Copy or link the complete folders into your assistant’s skills directory, including the measurement script. The player has no AI dependency.
-
-- [motionc-capture](skills/motionc-capture/SKILL.md) imports keyframes from a design or a saved capture.
-- [motionc-bind](skills/motionc-bind/SKILL.md) connects layers to existing UI components.
-- [motionc-optimize](skills/motionc-optimize/SKILL.md) compares player choices and emitted JS and JSON sizes.
-- [motionc-verify](skills/motionc-verify/SKILL.md) checks fidelity, playback and performance against a reference.
-
-## Capture Figma Motion
-
-Give the [capture skill](skills/motionc-capture/SKILL.md) a Figma Design node link
-and a connected bridge, or build the local export plugin with `pnpm run plugin`.
-To compile a saved snapshot or supported MCP result, run
-`pnpm exec motionc capture result.json -o new-clip` after the build.
-[Capture guide](docs/capture.md) · [Local plugin](apps/figma-plugin)
-
-## Animate an existing component
-
-Run these commands from a source checkout. The app keeps handling clicks even
-when you detach the animation.
+Use **Node.js 24** and npm in a terminal with `curl` (macOS, Linux or Git Bash).
+The commands create a small web app. You don't need Figma or a clone of this repository.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm run bindings
+mkdir motionc-demo && cd motionc-demo
+npm init -y
+npm install @motionc/runtime
+npm install -D @motionc/cli vite
+
+base=https://raw.githubusercontent.com/iulo/motionc/main/examples/bindings
+curl -fsSL "$base/add.json" -o add.json
+curl -fsSL "$base/targets.json" -o targets.json
+curl -fsSL "$base/quickstart.html" -o index.html
+
+npx motionc bind add.json targets.json --format figma -o cart.json
+npx vite --open
 ```
 
-Open **`apps/playground/dist/bindings.html`** offline. Add a print to the bag, scrub the
-timeline, then disconnect motion and click again. Replay changes only the
-animation. The example uses an original local snapshot with three layers.
+Click **Add to bag** in the browser. Try clicking twice quickly. Each click
+counts once and restarts the animation. Stop the dev server with **Ctrl+C**.
 
-**With a coding assistant** · Point it to the [binding skill](skills/motionc-bind/SKILL.md),
-your local animation file and the component to animate. It can inspect real refs,
-write the target manifest, integrate playback and run interaction tests.
-The CLI makes no model calls. Review ambiguous matches before shipping.
+### What did you just build?
 
-**Without an assistant** · Start from the [target manifest](examples/bindings/targets.json).
-Run the following command to preview the mapping without writing an asset.
+| File | What it does |
+| --- | --- |
+| [`add.json`](examples/bindings/add.json) | A hand-written Figma-format snapshot of three layers over 1.2 seconds. Replace it with your own export. |
+| [`targets.json`](examples/bindings/targets.json) | Maps design layers to names in your app, such as `quantity`. |
+| `cart.json` | The compiled animation. Ship this file with your app. |
+| [`index.html`](examples/bindings/quickstart.html) | The actual button, count, event handler and playback code. Vite serves this example. |
 
-```sh
-pnpm exec motionc bind examples/bindings/add.json examples/bindings/targets.json --format figma
-```
+### How does a layer reach the screen?
 
-[Integration guide](docs/bindings.md) · [DOM example](examples/bindings/motion.ts) ·
-[Scene graph example](examples/bindings/panel.ts)
-
-## Compare animation playback
-
-From this checkout, run the following commands.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm run demo
-```
-
-Open **`apps/playground/dist/demo.html`** in a modern browser. Scrub two synchronized
-canvases, compare pixels across a loop and time the samplers on your device.
-No server or design account is required. The demo uses four
-[Figma guide examples](examples/figma/README.md) covering rotation and
-scale, text emphasis, horizontal travel and a delayed fade. The numeric
-keyframes come from Figma’s official MCP guides. We wrote local snapshots
-and original artwork for this demo. Both views use the same Canvas renderer.
-
-Run `pnpm run test:references` for the [playback lab](docs/playback-lab.md).
-Open `apps/playground/dist/references.html` to compare eight cases against Chrome's CSS
-and Web Animations engines. The lab includes a modeled Figma preset board,
-Primer timing and Material transitions with a linear clock. A separate
-video check accepts a native Figma export.
-
-Use the top-level `passed` in `apps/playground/dist/references/report.json` for the
-browser result. Per-case checks cover timeline, timing, property values,
-visible movement and pixel differences.
-
-## Compile and verify
-
-```sh
-mkdir -p dist
-pnpm exec motionc import examples/figma/spin.json -o dist/spin.json
-pnpm exec motionc build dist/spin.json --target runtime -o dist/spin.runtime.json
-pnpm exec motionc verify dist/spin.json dist/spin.runtime.json --exact
-pnpm exec motionc analyze dist/spin.json
-pnpm exec motionc analyze dist/spin.runtime.json
-```
-
-The player reads [compact `mc` JSON](docs/reference.md#ship-a-runtime-clip)
-directly. Rebuild runtime assets from source when upgrading this preview.
-Deploy the player and JSON together.
-
-The compiler shares tracks and repeated time, value and easing columns.
-It expands the serialized asset offline and checks every ordered key, binding,
-event and curve against the imported timeline. No quantization is required.
-Compare both JSON and gzip sizes. A small input may grow after compression.
-
-## Apply values to your UI
-
-Build with `pnpm run build` before importing from a local checkout.
-For a separate app, use `pnpm run pack:all`, then install just
-`dist/packages/motionc-runtime-0.1.2.tgz` in the app. The player has no dependencies.
+The “Quantity” layer maps to `quantity` in `targets.json`. The player calls
+the matching function with the scale for the current frame. Here is the
+core of the [complete example](examples/bindings/quickstart.html).
 
 ```js
-import { createSampler } from "@motionc/runtime";
+import { bindSampler } from "@motionc/runtime";
+import clip from "./cart.json";
 
-// Load dist/spin.runtime.json once. The application owns the element.
-export function bindSpin(clip, element) {
-  const read = createSampler(clip);
-  return (elapsedMs) => {
-    const [{ values: v }] = read(elapsedMs);
-    element.style.transform = `rotate(${v.rotation}deg) scale(${v.scaleX}, ${v.scaleY})`;
-  };
+const draw = bindSampler(clip, {
+  bagIcon(v) {
+    bag.style.rotate = v.rotation + "deg";
+    bag.style.scale = v.scaleX + " " + v.scaleY;
+  },
+  quantity(v) { count.style.scale = v.scaleX + " " + v.scaleY; },
+  notice(v) {
+    notice.style.opacity = String(v.opacity);
+    notice.style.translate = "0 " + v.y + "px";
+  },
+});
+
+draw(240); // At 240 ms the count is 1.5× its original size.
+```
+
+In the example, `bag`, `count` and `notice` are existing elements. Call
+`draw(elapsedMs)` from your animation loop to play, or call it once to seek.
+The button's click handler changes the count. The animation never writes it.
+
+## Bring your own animation
+
+### From Figma Motion
+
+1. [Download the plugin ZIP](https://github.com/iulo/motionc/releases/latest/download/motionc-figma-plugin.zip) and unzip it. In Figma Desktop, import `manifest.json` as a development plugin.
+2. Select one animated frame and open **motionc · Local export**. Choose **Save source** and save the file as `add.json` to bind it to app names.
+3. Update [`targets.json`](examples/bindings/targets.json) to match your layers and the properties your UI can apply. Run the `bind` command above with a fresh output filename. Omit `-o cart.json` to preview the matches first.
+
+Already using Figma node IDs in your app? **Export runtime JSON** skips
+the CLI step. A design URL needs an authorized bridge. The CLI reads local
+files. [Capture guide](docs/capture.md) · [Binding guide](docs/bindings.md)
+
+### From CSS
+
+Save a single animation as `fade.css`.
+
+```css
+@keyframes notice {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 ```
 
-Use one sampler per playback instance. It reuses its result objects.
-Copy any values you want to retain. Multiple components can map the
-`binding` field to existing targets. For a single channel or individual
-key tuples, see [createTrackReader](docs/reference.md#shared-interpolation-and-single-tracks).
-
-Already have an animation player? [Generate a track module](docs/reference.md#compile-for-a-custom-player) for your existing interpolator, or sample selected channels with the indexed target.
-
-## Choose an input
-
-| Input | Starting point |
-| --- | --- |
-| A supported CSS keyframes block | [dot.css](examples/dot.css) |
-| Figma plugin snapshot | [Capture helper](examples/capture.js) and [snapshot conventions](docs/reference.md#native-capture-v2) |
-| Figma Dev Mode CSS snippet envelope | [orbit.json](examples/orbit.json) and [profile](docs/reference.md#figma-dev-mode-css-profile-v1) |
-| Existing motionc IR | [Schema and examples](docs/reference.md#ir-v1) |
-
-The CLI reads local files. It cannot fetch a Figma link. To explore a
-public design, start with [Figma Motion Playground](https://www.figma.com/community/file/1663955790391641238)
-from [Figma Learn](https://help.figma.com/hc/en-us/articles/41274629073303-Explore-Figma-Motion)
-or the [custom animation styles playground](https://www.figma.com/community/file/1682540379260940278/figma-motion-updates).
-These are external practice files. They are not bundled or used as test evidence.
-
-## What “lossless” covers
-
-- **Runtime JSON** preserves the supported imported timeline. It does not
-  capture the entire design, its static geometry or its renderer. Check
-  visual equivalence in your target UI.
-- **Development output** from [pack](docs/reference.md#pack-once-for-an-ai-reader-and-a-program)
-  pairs a human-readable summary with exact machine-readable tracks.
-- **Experimental archives** (`.motionc.json`) restore the original JSON
-  bytes. Keep these offline. Playback needs only the runtime asset and sampler.
-
-## Test
-
 ```sh
-pnpm run check
-pnpm test
-pnpm run test:pixels
+npx motionc import fade.css --duration 300 -o fade.source.json
+npx motionc build fade.source.json --target runtime -o fade.json
+npx motionc verify fade.source.json fade.json --exact
 ```
 
-The last command needs Google Chrome or `MOTIONC_BROWSER` set to a Chromium
-executable. It also checks the offline demo. The core CLI needs no browser.
+For `fade.json`, use a single writer, `notice(v) { notice.style.opacity = String(v.opacity); }`. The
+keyframes name becomes the binding name. The [supported CSS subset](docs/reference.md#accepted-source-profiles)
+also accepts transforms in the order `translate(...) rotate(...) scale(...)`.
 
-[MIT](LICENSE) · [Third-party notices](test/fixtures/spinkit/LICENSE)
+### In Phaser
+
+Run `npm install @motionc/phaser` in your Phaser app. With the same
+`cart.json` loaded as `cart`, pass your existing game objects to the adapter.
+
+```js
+import { play } from "@motionc/phaser";
+
+// Inside a Scene, with the clip preloaded and the objects created.
+const clip = this.cache.json.get("cart");
+const player = play(this, clip, { bagIcon, quantity, notice });
+```
+
+The scene advances playback. Use [relative transforms](packages/phaser/README.md)
+when the animation should move an object from its current position.
+
+### With a coding assistant
+
+From the project root, run this once. npm can fetch the CLI for you.
+
+```sh
+npx @motionc/cli@latest skills install
+```
+
+This copies the four bundled skills into `.agents/skills/` in the current
+project. Use `--agent claude` for Claude Code. [Installation options](docs/reference.md#install-coding-assistant-skills)
+
+> Use `motionc-bind` to connect `add.json` to my existing cart. Keep the
+> click handler and test that replay never changes the item count.
+
+[Capture](skills/motionc-capture/SKILL.md) · [Bind](skills/motionc-bind/SKILL.md) · [Optimize](skills/motionc-optimize/SKILL.md) · [Verify](skills/motionc-verify/SKILL.md)
+
+## What ships?
+
+Use the compiled JSON and `@motionc/runtime` or the Phaser adapter. Keep the
+CLI, design source and mapping files in development. **0.1.2 preview** ·
+Rebuild clips with the matching compiler when upgrading.
+
+Exact verification covers imported keyframes, curves, bindings and events.
+Layout, assets, pivots and rendering stay in your app. Check the result on
+your target device. Small clips can grow after gzip.
+
+[Playback comparisons](docs/playback-lab.md) · [CLI and formats](docs/reference.md) · [Build and test from source](docs/workspace.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE) · [Notices](test/fixtures/spinkit/LICENSE)

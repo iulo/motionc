@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { skills, skillsHelp } from "./skills.js";
 import { compressJSON, decompressJSON, readCapture } from "./archive.js";
 import { captureScript, figmaLink } from "./figma-link.js";
 import { compileCapture } from "@motionc/figma";
@@ -27,6 +28,7 @@ import {
   type IR,
 } from "./index.js";
 const help = `motionc <command> [options] [-o FILE] (default stdout)
+${skillsHelp}
  capture-script FIGMA_NODE_URL [--loop] [-o NEW.js]
  capture RESULT.json [--url FIGMA_NODE_URL] -o NEW_DIR
  compress SOURCE.json [-o NEW.motionc.json] (default SOURCE.motionc.json)
@@ -54,6 +56,7 @@ function analyze(ir: IR, encoded: unknown) {
   };
 }
 function run() {
+  if (process.argv[2] === "skills") return skills(process.argv.slice(3));
   const {
     values: v,
     positionals: [cmd, file, other, ...extra],
