@@ -133,12 +133,29 @@ Use one sampler per playback instance. It looks up keys directly in shared
 arrays and reuses a buffer and pose objects. Consume results synchronously.
 Copy a pose if you retain it across calls.
 
-At setup, each Bézier curve gets 33 precomputed x coordinates (264 bytes
-of Float64 storage). Linear and step curves skip this table. The sampler
-uses the table and Newton iterations to predict a narrower search interval.
-It checks both bounds of a fine interval, then retries with a wider interval
-if needed. If neither is safe, it resumes from the table interval. Each path
-preserves the reference solver's 56 subdivisions.
+Both modes precompute three coefficients per Bézier curve. Newton iteration
+starts with a half-step correction. Balanced playback accepts a small
+correction on a sufficiently steep curve and otherwise uses 28 bisections.
+Exact playback verifies two adjacent dyadic cells around the predicted root
+using the reference polynomial. It repeats the midpoint comparison, then
+finishes the reference search inside the selected cell. Uncertain bounds
+and failed predictions use all 56 reference subdivisions.
+
+For exact playback the two cells have width `2^-D` with D equal to 46 or
+43. The center is the only grid point strictly inside the bracket at depth D
+or earlier. Every other comparison through depth D is forced by monotonicity
+if the bounds are reliable. The center can belong to an earlier split, so
+the solver repeats its original comparison, including the tie rule. This
+selects the same depth-D cell and leaves `56 - D` splits.
+
+The bracket check uses the original Bernstein expression. For x controls in
+[0, 1] its terms are nonnegative and their exact sum is at most one.
+Counting both uses of the rounded complement, each contribution passes
+through at most nine roundings including the two additions. With unit
+roundoff `Number.EPSILON / 2`, the resulting absolute error is below
+`8 * Number.EPSILON` (subnormal rounding contributes negligible absolute
+error here). The guard reserves twice that bound to cover both the endpoint
+and an earlier comparison. The expanded polynomial only predicts the root.
 
 Treat clip and results as read-only.
 The application owns the clock, dispatches events and applies layout offsets.

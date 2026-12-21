@@ -20,7 +20,7 @@ export const presets = {
   "ease-in-out": [0.42, 0, 0.58, 1],
 } as const;
 
-// Keep this operation order identical for the lookup table and the reference
+// Keep this operation order identical for the exact solver and the reference
 // sampler. Evaluating the expanded polynomial can round differently.
 export function cubic(t: number, x: number, y: number) {
   return 3 * (1 - t) * (1 - t) * t * x + 3 * (1 - t) * t * t * y + t * t * t;
@@ -30,6 +30,7 @@ export function cubic(t: number, x: number, y: number) {
 // budgets into the hot path so both solvers use the same total precision.
 export const enum Search {
   Total = 56,
+  // Published constants for callers that use the original table strategy.
   TableDepth = 5,
   Segments = 1 << TableDepth,
   PredictionDepth = 45,
