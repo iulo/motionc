@@ -5,7 +5,7 @@ depends only on `@motionc/runtime`. Your application supplies Phaser. For
 local preview builds install both matching archives together.
 
 ```sh
-npm install ./motionc-runtime-0.1.2.tgz ./motionc-phaser-0.1.2.tgz
+npm install ./motionc-runtime-0.2.0.tgz ./motionc-phaser-0.2.0.tgz
 ```
 
 ```ts

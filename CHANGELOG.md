@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0](https://github.com/iulo/motionc/compare/v0.1.2...v0.2.0) (2026-12-21)
+
+### Features
+
+* **cli:** install bundled skills for coding assistants ([c4fc935](https://github.com/iulo/motionc/commit/c4fc935b1e158026386b5c8972b5c712f0f96478))
+
 ## 0.1.2 — Preview
 
 - Add opt-in relative transforms, pivot offsets and crop reveals for Phaser bindings.

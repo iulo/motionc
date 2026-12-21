@@ -73,11 +73,11 @@ For playback alone, run the following from the consuming project, replacing
 the path with your checkout.
 
 ```sh
-npm install /path/to/motionc/dist/packages/motionc-runtime-0.1.2.tgz
+npm install /path/to/motionc/dist/packages/motionc-runtime-0.2.0.tgz
 ```
 
 For Phaser, install the runtime archive together with
-`motionc-phaser-0.1.2.tgz` in one command.
+`motionc-phaser-0.2.0.tgz` in one command.
 
 For all packages including the CLI and full API before registry publication, install the matching
 five local archives in one command in a clean project.
@@ -108,7 +108,7 @@ Keep the five package versions, app versions, changelog and release tags under
 automation. The conventional-changelog and bumper plugins update them in a
 disposable checkout. The runner checks the final tarballs in clean consumers
 and scans the source and archives before the write job pushes one release
-commit and tag atomically. The original v0.1.2 tag is preserved. Only the
+commit and tag atomically. The original v0.2.0 tag is preserved. Only the
 initial comparison in the runner uses its tree-identical rewritten commit.
 The release commit and tag use the workflow token, so GitHub Release and npm
 publication run in the same workflow. Pull the new commit before further work.
