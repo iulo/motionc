@@ -1,6 +1,6 @@
 {
   "name": "@motionc/phaser",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Drive Phaser game objects with compiled motionc clips",
   "type": "module",
   "license": "MIT",

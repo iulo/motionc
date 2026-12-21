@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — Preview
+
+- Publish all five packages from GitHub Actions using npm trusted publishing.
+- Remove the temporary staging token path and retain integrity checks on retries.
+- Keep the runtime code, CLI commands and animation format unchanged.
+
 ## 0.1.0 — Preview
 
 - Publish the CLI as `@motionc/cli` with the `motionc` executable.
