@@ -8,6 +8,7 @@ for (const file of [
   "skills/motionc-optimize/scripts/size.mjs",
   "skills/motionc-verify/SKILL.md",
   "docs/capture.md",
+  "docs/capture.zh-CN.md",
   "docs/bindings.md",
   "docs/bindings.zh-CN.md",
   "docs/reference.md",

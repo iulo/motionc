@@ -55,7 +55,7 @@ def package(path, directory, version):
             standard = name in {"package.json", "LICENSE", "README.md"} or re.fullmatch(
                 r"dist/[a-zA-Z0-9_-]+\.(?:js|d\.ts)", name)
             extra = directory == "cli" and (name == "bin/motionc.js" or
-                name in {"docs/capture.md", "docs/bindings.md", "docs/bindings.zh-CN.md", "docs/reference.md"} or
+                name in {"docs/capture.md", "docs/capture.zh-CN.md", "docs/bindings.md", "docs/bindings.zh-CN.md", "docs/reference.md"} or
                 name in {f"skills/motionc-{s}/SKILL.md" for s in SKILLS} or
                 name == "skills/motionc-optimize/scripts/size.mjs")
             check(standard or extra, "Unexpected npm file")

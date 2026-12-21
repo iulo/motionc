@@ -1,6 +1,6 @@
 # motionc
 
-[English](README.md) · [下载离线演示](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip) · [下载 Figma 插件](https://github.com/iulo/motionc/releases/latest/download/motionc-figma-plugin.zip) · [安装技能](#让编程助手接入) · [命令手册](docs/reference.md)
+[English](README.md) · [下载离线演示](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip) · [Figma 接入](docs/capture.zh-CN.md) · [安装技能](#让编程助手接入) · [命令手册](docs/reference.md)
 
 **把 Figma Motion 或 CSS 关键帧用在你已经写好的组件上。** motionc 把动画编译成一个 JSON 文件。播放时，零依赖的运行时根据时间算出属性值，你把这些值写到网页元素或 Phaser 对象上。
 
@@ -73,13 +73,17 @@ draw(240); // 第 240 毫秒，数字正好放大到 1.5 倍。
 
 ## 换成自己的动画
 
-### 从 Figma Motion 导出
+### 从 Figma Motion 到组件
 
-1. [下载并解压插件](https://github.com/iulo/motionc/releases/latest/download/motionc-figma-plugin.zip)，在 Figma 桌面端将 `manifest.json` 导入为开发插件。
-2. 选中一个带动画的画框，打开 **motionc · Local export**，点 **Save source**。把导出文件保存为 `add.json`。
-3. 按实际组件修改 [`targets.json`](examples/bindings/targets.json) 和同名回调。先去掉 `-o cart.json` 运行上面的 `bind` 命令检查匹配结果。确认后用新的输出文件名生成动画，更新页面的导入路径。
+**已经连上 MCP，就可以先用它读动画。** motionc 插件让设计师在 Figma 里选中一个画框，直接把动画文件交给开发者。双方都不用配置 MCP，开发者也不用打开原设计文件。
 
-如果项目直接用 Figma 节点 ID 找组件，点 **Export runtime JSON** 就能跳过命令行编译。只有设计链接时，需要已授权的桥接工具读取文件。CLI 本身只读本地文件。[采集说明](docs/capture.md) · [中文接入指南](docs/bindings.zh-CN.md)
+| 你手上有什么 | 怎么做 |
+| --- | --- |
+| 在 Figma 里选中了动画，想发文件给同事 | [下载插件](https://github.com/iulo/motionc/releases/latest/download/motionc-figma-plugin.zip)，点 **Save source**，交付 `source.json`。[按钮怎么选](docs/capture.zh-CN.md#plugin) |
+| 已连 Figma 官方桌面 MCP | 让助手对选中画框调用 `get_motion_context`，打开递归读取。[复制提示词](docs/capture.zh-CN.md#desktop) |
+| 已连 Figma Console MCP | 在目标文件打开 Desktop Bridge，让助手运行只读采集脚本。[复制提示词](docs/capture.zh-CN.md#console) |
+
+例如，设计里的数量标签叫 **Quantity**，网页里叫 `quantity`。你要做的是把动画轨道交给已有的 `quantity` 回调。看[从导出到播放的完整示例](docs/capture.zh-CN.md#play)，或直接看[多图层绑定](docs/bindings.zh-CN.md)。只有链接时，CLI 无法自行下载设计文件。
 
 ### 从 CSS 生成
 

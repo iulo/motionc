@@ -1,6 +1,6 @@
 # motionc
 
-[简体中文](README.zh-CN.md) · [Try the offline demo](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip) · [Figma plugin](https://github.com/iulo/motionc/releases/latest/download/motionc-figma-plugin.zip) · [Assistant skills](#with-a-coding-assistant) · [CLI reference](docs/reference.md)
+[简体中文](README.zh-CN.md) · [Try the offline demo](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip) · [Figma guide](docs/capture.md) · [Assistant skills](#with-a-coding-assistant) · [CLI reference](docs/reference.md)
 
 **Play Figma Motion or CSS keyframes on UI you already built.** Compile the
 animation to a JSON file, then use a small, dependency-free player to update
@@ -80,15 +80,17 @@ The button's click handler changes the count. The animation never writes it.
 
 ## Bring your own animation
 
-### From Figma Motion
+### From Figma Motion to a component
 
-1. [Download the plugin ZIP](https://github.com/iulo/motionc/releases/latest/download/motionc-figma-plugin.zip) and unzip it. In Figma Desktop, import `manifest.json` as a development plugin.
-2. Select one animated frame and open **motionc · Local export**. Choose **Save source** and save the file as `add.json` to bind it to app names.
-3. Update [`targets.json`](examples/bindings/targets.json) to match your layers and the properties your UI can apply. Run the `bind` command above with a fresh output filename. Omit `-o cart.json` to preview the matches first.
+**Already connected to Figma through MCP? Start there.** The motionc plugin is for file handoff. A designer can select a frame and send a developer the animation without setting up MCP or sharing access to the design file.
 
-Already using Figma node IDs in your app? **Export runtime JSON** skips
-the CLI step. A design URL needs an authorized bridge. The CLI reads local
-files. [Capture guide](docs/capture.md) · [Binding guide](docs/bindings.md)
+| Starting point | Next step |
+| --- | --- |
+| A selection in Figma Desktop | [Download the plugin](https://github.com/iulo/motionc/releases/latest/download/motionc-figma-plugin.zip) and click **Save source** to share `source.json`. [Which export?](docs/capture.md#plugin) |
+| Figma's official desktop MCP | Ask your assistant to call `get_motion_context` recursively on the frame. [Copy the prompt](docs/capture.md#desktop) |
+| Figma Console MCP | Open Desktop Bridge in the target file and have your assistant run a read-only collector. [Copy the prompt](docs/capture.md#console) |
+
+For example, the **Quantity** layer drives the existing `quantity` callback in the cart. See [a complete export-to-playback example](docs/capture.md#play) or [bind multiple layers](docs/bindings.md). The CLI alone cannot fetch a design URL.
 
 ### From CSS
 
