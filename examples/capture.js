@@ -1,7 +1,11 @@
 // Run inside Figma with an animation root. Use one static tree for all pages.
+/** @param {FrameNode} root */
 function capture(root, start = 0, limit = Infinity) {
+  /** @param {SceneNode} node */
   const animated = (node) =>
-    node.animations && Object.keys(node.animations).length > 0;
+    "animations" in node &&
+    !!node.animations &&
+    Object.keys(node.animations).length > 0;
   const nodes = [root, ...root.findAll(animated)].filter(animated);
   const ids = new Set(nodes.map((n) => n.id));
   return {
@@ -15,7 +19,7 @@ function capture(root, start = 0, limit = Infinity) {
         id: n.id,
         name: n.name,
         parentId: parent ? parent.id : null,
-        animations: n.animations,
+        animations: "animations" in n ? n.animations : undefined,
       };
     }),
   };
@@ -23,6 +27,10 @@ function capture(root, start = 0, limit = Infinity) {
 
 // For small selections. Large selections can assemble the same envelope
 // outside Figma from consecutive capture(root, start, limit) batches.
+/**
+ * @param {FrameNode} root
+ * @param {{duration:number,loop:boolean,rotation:string,easingAt:string,beforeFirst:string}} options
+ */
 function captureSnapshot(
   root,
   { duration, loop, rotation, easingAt, beforeFirst },

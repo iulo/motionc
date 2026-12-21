@@ -75,6 +75,6 @@ export function connect(clip, cart) {
 
 每个实例用解析后的 JSON 调用一次 `connect`。每帧调用 `draw(elapsedMs)`，传入从播放开始算起的毫秒数。单次播放在 `durationMs` 处应用最后一帧再停止。循环时间自动回绕，事件由应用派发。初始化时会检查目标是否有自己的回调函数，缺少任何一个都会报错。回调参数会复用，跨帧保存时请复制。回调是否正确写入真实组件仍需在应用中验证。
 
-源码内的 `examples/bindings/motion.mjs` 示范重播、减少动态效果、卸载和样式恢复。`panel.mjs` 配合 `panel-targets.json` 演示场景树的事件时钟、角度转弧度和静态缩放叠加。运行 `pnpm test` 检查映射和时钟，运行 `pnpm run test:pixels` 检查 Chrome 交互。
+源码内的 `examples/bindings/motion.ts` 示范重播、减少动态效果、卸载和样式恢复。`panel.ts` 配合 `panel-targets.json` 演示场景树的事件时钟、角度转弧度和静态缩放叠加。运行 `pnpm test` 检查映射和时钟，运行 `pnpm run test:pixels` 检查 Chrome 交互。
 
 编译期也可从 `@motionc/cli` 导入 `bindUI(source, format, targets)`，获得 `{report, clip}`。匹配冲突时 `clip` 为 null，输入格式错误则抛出异常。编译器只更换绑定名，校验序列化产物后还会还原绑定名并对照原始时间轴。直接对改名前后的文件运行 `verify --exact` 会报告绑定名变化。运行时文件保留源图层 ID 和事件名，分发前请核查。

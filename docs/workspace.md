@@ -1,12 +1,13 @@
 # Workspace
 
-Use Node 22+ and the pnpm version in the root package.json. Run all commands
+Use Node 22.18+ on the 22.x line or Node 24+ and the pnpm version in the root package.json. Run all commands
 below from the workspace root. The lockfile covers five libraries and tools
 under packages/ and two private apps under apps/. Each has its own manifest.
 No registry publication is required.
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm run check
 pnpm run build
 pnpm test
 pnpm run test:pixels
@@ -14,9 +15,22 @@ pnpm run test:references
 pnpm run test:packages
 ```
 
-The TypeScript project references follow the package dependencies.
-`pnpm run check` builds and checks declarations. Browser tests require Chrome
-or a Chromium executable set in MOTIONC_BROWSER. The packaging check also uses
+The workspace uses TypeScript project references. `pnpm run check` runs
+`tsc -b`. It emits JavaScript and declarations in each package's dist directory.
+Published packages still support Node 22+ and require no TypeScript loader.
+
+The same command checks the apps, tests, examples and tools with
+strict types and no emit. The Figma sandbox has its own globals, separate
+from the DOM. Node runs the TypeScript scripts and `node:test` suites
+directly using native type stripping. Keep these entries erasable and use
+explicit .ts imports for local source files. The plugin and offline pages
+use esbuild for browser bundles.
+
+The CLI launcher, standalone size script and two pasteable Figma scripts
+stay in JavaScript so consumers can run them directly. TypeScript checks
+these files with `checkJs`.
+
+Browser tests require Chrome or a Chromium executable set in MOTIONC_BROWSER. The packaging check also uses
 npm in temporary consumer projects. The runtime and Phaser consumer checks run offline. The
 full CLI install may need registry access for Zod.
 

@@ -5,14 +5,14 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": "^22.18.0 || >=24"
   },
   "scripts": {
-    "build": "node demo.mjs && node bindings.mjs && node references/build.mjs",
-    "bindings": "node bindings.mjs",
-    "references": "node references/build.mjs",
-    "verify": "node references/check.mjs",
-    "test": "node --test *.test.mjs"
+    "build": "node demo.ts && node bindings.ts && node references/build.ts",
+    "bindings": "node bindings.ts",
+    "references": "node references/build.ts",
+    "verify": "node references/check.ts",
+    "test": "node --test *.test.ts"
   },
   "dependencies": {
     "@motionc/figma": "workspace:*",

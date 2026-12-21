@@ -1,0 +1,29 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "types": ["node"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "checkJs": true,
+    "allowJs": true,
+    "incremental": true,
+    "outDir": "dist/typecheck",
+    "tsBuildInfoFile": "dist/.workspace.tsbuildinfo"
+  },
+  "include": [
+    "apps/**/*.ts",
+    "packages/*/test/**/*.ts",
+    "packages/cli/stage.ts",
+    "packages/cli/bin/*.js",
+    "examples/**/*.ts",
+    "tools/**/*.ts",
+    "test/**/*.ts",
+    "skills/**/*.mjs"
+  ],
+  "exclude": ["**/dist", "**/node_modules", "apps/figma-plugin/main.ts"]
+}

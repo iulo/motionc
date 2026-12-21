@@ -12,7 +12,7 @@ replaying in the viewer. That pause is outside their compiled timelines.
 ## Inputs and provenance
 
 All drawings and test layouts are original. The fixtures in
-[cases.mjs](../apps/playground/references/cases.mjs) encode selected numeric parameters
+[cases.ts](../apps/playground/references/cases.ts) encode selected numeric parameters
 and have no dependency on a Figma account or a third-party UI library.
 
 - **Figma preset model.** Twelve tiles start in three rows at 0, 250 and
@@ -61,7 +61,7 @@ case also has a verdict and separate `checks` fields.
   The runner clicks Play for Pulse with a controlled clock and checks both
   players at the wrap and their next two peaks.
 - `properties` checks agreement between players and their values at
-  [fixed checkpoints](../apps/playground/references/validation.mjs).
+  [fixed checkpoints](../apps/playground/references/validation.ts).
 - `activity` requires each side to render a frame different from its first.
 - `pixels` checks RGB agreement at matching times. Identical frozen views
   can meet this condition while failing the activity check.
@@ -97,8 +97,8 @@ After building the viewer, install FFmpeg with ffprobe and run one of these
 commands with local inputs.
 
 ```sh
-pnpm --filter @motionc/playground exec node references/video.mjs "$PWD/board.mp4"
-pnpm --filter @motionc/playground exec node references/video.mjs "$PWD/board.mp4" "$PWD/motion.json"
+pnpm --filter @motionc/playground exec node references/video.ts "$PWD/board.mp4"
+pnpm --filter @motionc/playground exec node references/video.ts "$PWD/board.mp4" "$PWD/motion.json"
 ```
 
 The first command compares the model with the supplied video. The second

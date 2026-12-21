@@ -2,8 +2,11 @@ import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, isAbsolute, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 
+/** @param {string} root */
+
 function measure(root) {
   const totals = { js: 0, json: 0, files: 0, bytes: 0, gzip: 0 };
+  /** @param {string} dir */
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (["node_modules", ".git"].includes(entry.name)) continue;

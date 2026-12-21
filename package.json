@@ -5,29 +5,32 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": "^22.18.0 || >=24"
   },
   "scripts": {
     "build": "pnpm -r run build",
     "check": "tsc -b",
-    "test": "pnpm --filter \"./packages/*\" run test && node --test test/*.mjs",
+    "test": "pnpm --filter \"./packages/*\" run test && node --test test/*.ts",
     "test:pixels": "pnpm run build && pnpm --filter \"./apps/*\" run test",
     "test:references": "pnpm run references && pnpm --filter @motionc/playground run verify",
-    "test:packages": "pnpm run check && node tools/check-packages.mjs",
-    "pixels": "node apps/playground/pixels.mjs",
+    "test:packages": "pnpm run check && node tools/check-packages.ts",
+    "pixels": "node apps/playground/pixels.ts",
     "plugin": "pnpm --filter @motionc/figma-plugin... run build",
     "demo": "pnpm --filter @motionc/playground... run build",
     "bindings": "pnpm run check && pnpm --filter @motionc/playground run bindings",
     "references": "pnpm run check && pnpm --filter @motionc/playground run references",
-    "pack:all": "pnpm run check && node tools/pack.mjs"
+    "pack:all": "pnpm run check && node tools/pack.ts"
   },
   "devDependencies": {
-    "@motionc/runtime": "workspace:*",
+    "@figma/plugin-typings": "1.143.0",
+    "@motionc/cli": "workspace:*",
     "@motionc/core": "workspace:*",
     "@motionc/figma": "workspace:*",
-    "@motionc/cli": "workspace:*",
-    "typescript": "5.9.3",
+    "@motionc/phaser": "workspace:*",
+    "@motionc/runtime": "workspace:*",
+    "@types/node": "22.20.8",
+    "@types/pngjs": "6.0.5",
     "prettier": "3.6.2",
-    "@motionc/phaser": "workspace:*"
+    "typescript": "5.9.3"
   }
 }

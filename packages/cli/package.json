@@ -30,8 +30,8 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "prepack": "tsc -b && node stage.mjs",
-    "test": "tsc -b && node --test test/*.mjs"
+    "prepack": "tsc -b && node stage.ts",
+    "test": "tsc -b && node --test test/*.ts"
   },
   "devDependencies": {
     "typescript": "5.9.3",

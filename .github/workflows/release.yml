@@ -25,12 +25,13 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run check
+      - name: Type-check packages, apps, tests and tools
+        run: pnpm run check
       - run: pnpm test
       - run: pnpm run test:pixels
       - run: pnpm run test:references
       - run: pnpm run pack:all
-      - run: node tools/check-packages.mjs dist/packages
+      - run: node tools/check-packages.ts dist/packages
       - run: python3 tools/release.py "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -90,4 +91,4 @@ jobs:
           name: release
           path: dist/release
       - run: cd dist/release && sha256sum -c SHA256SUMS
-      - run: node tools/publish.mjs
+      - run: node tools/publish.ts

@@ -100,8 +100,8 @@ writer must be an own function on the object. Missing writers fail at setup.
 The sampler reuses its values, so copy anything you keep. It cannot verify
 a live ref, a pivot or a writer's behavior.
 
-In the checkout, see `examples/bindings/motion.mjs` for replay, reduced motion,
-teardown and restoration of owned CSS properties. `panel.mjs` pairs with
+In the checkout, see `examples/bindings/motion.ts` for replay, reduced motion,
+teardown and restoration of owned CSS properties. `panel.ts` pairs with
 `panel-targets.json` for an event-driven renderer with static scale and rotation
 in radians. Run `pnpm test` for both mappings and `pnpm run test:pixels` for the
 Chrome interaction test.

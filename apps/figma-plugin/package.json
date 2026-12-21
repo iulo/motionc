@@ -5,11 +5,11 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": "^22.18.0 || >=24"
   },
   "scripts": {
-    "build": "node build.mjs",
-    "test": "node --test *.test.mjs"
+    "build": "node build.ts",
+    "test": "node --test *.test.ts"
   },
   "dependencies": {
     "@motionc/figma": "workspace:*"

@@ -22,7 +22,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run check
+      - name: Type-check packages, apps, tests and tools
+        run: pnpm run check
       - run: pnpm test
       - run: pnpm run test:packages
       - run: pnpm run test:pixels

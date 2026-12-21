@@ -367,67 +367,6 @@
         Original demo · Local JSON · No checkout or network connection
       </footer>
     </main>
-    <script type="module">
-      import { mountCart } from "./cart.mjs";
-      import { attachMotion } from "./motion.mjs";
-      const { clip, report } = "__DATA__";
-      const el = (s) => document.querySelector(s);
-      const cart = mountCart(el("#shop"));
-      const slider = el("#time"),
-        toggle = el("#toggle"),
-        replay = el("#replay");
-      for (const { name, source, target, channels, via } of report.layers) {
-        const row = document.createElement("div");
-        row.className = "row";
-        const parts = [
-          ["b", name || source],
-          ["span", "→"],
-          ["code", target],
-          [
-            "small",
-            (via === "from" ? "Explicit ID" : "Name match") +
-              " · " +
-              channels.join(" / "),
-          ],
-        ];
-        for (const [tag, value] of parts) {
-          const part = document.createElement(tag);
-          part.textContent = value;
-          row.append(part);
-        }
-        el("#rows").append(row);
-      }
-      let motion;
-      function connect(on) {
-        motion?.destroy();
-        motion = on
-          ? attachMotion(cart, clip, (ms) => {
-              slider.value = String(Math.round(ms));
-              el("output").textContent =
-                slider.value + " / " + slider.max + " ms";
-            })
-          : null;
-        slider.disabled = replay.disabled = !on;
-        toggle.textContent = on ? "Disconnect" : "Reconnect";
-        el("#state").textContent = on
-          ? report.layers.length + " connected"
-          : "Disconnected";
-        el("#state").classList.toggle("off", !on);
-        el("#hint").textContent = on
-          ? "Scrub to inspect the effect, or disconnect motion and try the same button again."
-          : "The cart is still live. Add a print, then reconnect to restore the animation.";
-        if (on) {
-          slider.max = String(motion.duration);
-          motion.seek(0);
-        } else {
-          slider.value = "0";
-          el("output").textContent = "Off";
-        }
-      }
-      connect(true);
-      toggle.onclick = () => connect(!motion);
-      replay.onclick = () => motion.play();
-      slider.oninput = () => motion.seek(Number(slider.value));
-    </script>
+    <!-- MOTIONC_PAGE -->
   </body>
 </html>

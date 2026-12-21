@@ -15,6 +15,12 @@
     },
     {
       "path": "packages/phaser"
+    },
+    {
+      "path": "./tsconfig.workspace.json"
+    },
+    {
+      "path": "apps/figma-plugin"
     }
   ]
 }

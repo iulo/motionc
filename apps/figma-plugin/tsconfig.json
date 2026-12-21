@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.workspace.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["@figma/plugin-typings"],
+    "tsBuildInfoFile": "../../dist/.sandbox.tsbuildinfo"
+  },
+  "include": [
+    "main.ts",
+    "../playground/references/figma.js",
+    "../../examples/capture.js"
+  ],
+  "exclude": []
+}

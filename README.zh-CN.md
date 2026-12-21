@@ -17,6 +17,7 @@ npm exec -- motionc --help
 
 ## 工作区
 
+源码开发使用 Node 22.18 及以上的 22.x 版本或 Node 24+。
 在根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm run build`。播放器、编译器、Figma 适配、[Phaser 适配](packages/phaser/README.md) 和 CLI 分别位于 `packages/` 下，插件和演示页位于 `apps/` 下。[构建与打包说明](docs/workspace.md)
 
 ## 编程助手技能
@@ -47,7 +48,7 @@ pnpm run bindings
 pnpm exec motionc bind examples/bindings/add.json examples/bindings/targets.json --format figma
 ```
 
-[中文接入指南](docs/bindings.zh-CN.md) · [DOM 示例](examples/bindings/motion.mjs) · [场景树示例](examples/bindings/panel.mjs)
+[中文接入指南](docs/bindings.zh-CN.md) · [DOM 示例](examples/bindings/motion.ts) · [场景树示例](examples/bindings/panel.ts)
 
 ## 对比播放效果
 

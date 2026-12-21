@@ -19,6 +19,7 @@ For playback alone, install `@motionc/runtime`.
 
 ## Workspace
 
+For source development use Node 22.18+ on the 22.x line or Node 24+.
 Run `pnpm install --frozen-lockfile` and `pnpm run build` at the repository root.
 The five packages are [runtime](packages/runtime), [core](packages/core),
 [Figma](packages/figma), [Phaser](packages/phaser) and [motionc CLI](packages/cli). Both applications
@@ -71,8 +72,8 @@ Run the following command to preview the mapping without writing an asset.
 pnpm exec motionc bind examples/bindings/add.json examples/bindings/targets.json --format figma
 ```
 
-[Integration guide](docs/bindings.md) · [DOM example](examples/bindings/motion.mjs) ·
-[Scene graph example](examples/bindings/panel.mjs)
+[Integration guide](docs/bindings.md) · [DOM example](examples/bindings/motion.ts) ·
+[Scene graph example](examples/bindings/panel.ts)
 
 ## Compare animation playback
 

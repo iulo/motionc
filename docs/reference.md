@@ -310,7 +310,7 @@ const loaded = parseIR(JSON.parse(build(compact)))
 console.log(sample(loaded, 640), sample(loaded, 100))
 ```
 
-Core uses Zod for runtime validation, no Node APIs or DOM. Pass parsed IR to sample. For compiled mc clips, use [@motionc/phaser](../packages/phaser/README.md). For raw IR only, see examples/phaser.mjs. In a scene call applyPose(clip, elapsedMs, new Map([['dot', sprite]])) with a local timeline clock. Sprite origin, parent space and texture frames are the caller's responsibility. Tested with a sprite double.
+Core uses Zod for runtime validation, no Node APIs or DOM. Pass parsed IR to sample. For compiled mc clips, use [@motionc/phaser](../packages/phaser/README.md). For raw IR only, see examples/phaser.ts. In a scene call applyPose(clip, elapsedMs, new Map([['dot', sprite]])) with a local timeline clock. Sprite origin, parent space and texture frames are the caller's responsibility. Tested with a sprite double.
 
 ## IR v1
 
