@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/iulo/motionc/compare/v0.3.0...v0.4.0) (2026-12-21)
+
+### Features
+
+* support balanced and exact precision for runtime clips ([29dee27](https://github.com/iulo/motionc/commit/29dee27ba838f36a9d1ac44ff644294d63d7c72e))
+
+### Performance Improvements
+
+* **runtime:** reuse Bézier predictions for short balanced forward steps ([3461793](https://github.com/iulo/motionc/commit/3461793407e28834bf6b5d74b11bdac516ad43f0))
+* **runtime:** share Bézier prediction and verify centered dyadic intervals ([f6f2a41](https://github.com/iulo/motionc/commit/f6f2a41c048c0226df6dacca311a3e44d6268459))
+* **runtime:** skip held tracks and seed balanced easing from shared tables ([8e1d060](https://github.com/iulo/motionc/commit/8e1d060ebbdb8fd5e96126220aa9b734bac4dbb7))
+
 ## Unreleased
 
 * Reduce compressed host track lists by separating timing from values when it saves space. The default key layout retains exact numeric values and easing labels.
