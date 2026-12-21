@@ -152,7 +152,7 @@ Replace `@motionc/core` with `@motionc/compiler` in build scripts. Replace impor
 ## What ships?
 
 Use the compiled JSON and `@motionc/runtime` or the Phaser adapter. Keep the
-CLI, design source and mapping files in development. **0.2.0 preview** ·
+CLI, design source and mapping files in development. **0.3.0 preview** ·
 Rebuild clips with the matching compiler when upgrading.
 
 Exact verification covers imported keyframes, curves, bindings and events.

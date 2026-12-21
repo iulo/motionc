@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0](https://github.com/iulo/motionc/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+### Features
+
+* add compiler Vite plugin and ship Phaser under runtime/phaser ([20fe08c](https://github.com/iulo/motionc/commit/20fe08c96376c94e2cac714d8dd90549b25f85dd))
+
 ## [0.2.0](https://github.com/iulo/motionc/compare/v0.1.2...v0.2.0) (2026-12-21)
 
 ### Features
