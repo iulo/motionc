@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0](https://github.com/iulo/motionc/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+### Features
+
+* **runtime:** store loop and precision flags in the mc header ([b2257e1](https://github.com/iulo/motionc/commit/b2257e14d785df5efa694c8d339703942ecdf3f6))
+
 ## [0.6.0](https://github.com/iulo/motionc/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 ### Features

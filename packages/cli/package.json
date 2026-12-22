@@ -1,6 +1,6 @@
 {
   "name": "@motionc/cli",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Offline motion compiler, asset verification and UI binding CLI",
   "type": "module",
   "license": "MIT",
