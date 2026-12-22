@@ -1,3 +1,5 @@
+import { markerMap } from "./marker-map.js";
+import { markerCollector } from "./marker-collector.js";
 import { z } from "zod";
 import { props } from "@motionc/runtime/timing";
 export { props, presets, type Prop } from "@motionc/runtime/timing";
@@ -12,7 +14,14 @@ const time = z.number().nonnegative();
 const key = z.tuple([time, z.number(), curve]);
 export type Key = z.infer<typeof key>;
 const id = z.string().min(1);
+const tagged = z.strictObject({
+  mark: id,
+  key,
+  take: z.enum(["time", "value"]).optional(),
+});
 const schema = z.strictObject({
+  requiredMarkers: z.array(id).optional(),
+  markers: markerMap.optional(),
   version: z.literal(1),
   duration: time.positive(),
   loop: z.boolean(),
@@ -27,9 +36,12 @@ const schema = z.strictObject({
       }),
     )
     .min(1),
-  tracks: z.array(z.array(key).min(1)).min(1),
+  tracks: z.array(z.array(z.union([key, tagged])).min(1)).min(1),
 });
-export type IR = z.infer<typeof schema>;
+export type TimelineSource = z.output<typeof schema>;
+export type IR = Omit<TimelineSource, "requiredMarkers" | "tracks"> & {
+  tracks: Key[][];
+};
 function freeze<T>(value: T): T {
   if (value && typeof value === "object") {
     Object.values(value).forEach(freeze);
@@ -38,7 +50,28 @@ function freeze<T>(value: T): T {
   return value;
 }
 export function parseIR(input: unknown): IR {
-  const ir = schema.parse(input);
+  const { requiredMarkers, markers, tracks, ...base } = schema.parse(input);
+  const collector = requiredMarkers && markerCollector(requiredMarkers);
+  if (markers && collector)
+    throw Error("cannot mix resolved markers and requiredMarkers");
+  const ir: IR = {
+    ...base,
+    tracks: tracks.map((row) =>
+      row.map((frame) => {
+        if (Array.isArray(frame)) return frame;
+        if (!collector) throw Error("tagged frames require requiredMarkers");
+        collector.add(frame);
+        return frame.key;
+      }),
+    ),
+  };
+  const values = collector?.finish() ?? markers;
+  if (values && Object.keys(values).length)
+    ir.markers = Object.fromEntries(
+      Object.keys(values)
+        .sort()
+        .map((name) => [name, values[name]]),
+    );
   const used = new Set<number>();
   for (const field of ["id", "binding"] as const)
     if (new Set(ir.layers.map((l) => l[field])).size !== ir.layers.length)
@@ -71,6 +104,6 @@ export function parseIR(input: unknown): IR {
     throw Error("unused track or event out of range");
   return freeze(ir);
 }
-export function build(input: IR) {
+export function build(input: TimelineSource) {
   return JSON.stringify(parseIR(input));
 }

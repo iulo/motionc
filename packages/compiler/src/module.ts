@@ -1,6 +1,6 @@
 import type { NumericTrack } from "@motionc/runtime/phaser";
 import { deflateSync, strToU8 } from "fflate";
-import { parseIR, type IR } from "./ir.js";
+import { parseIR, type TimelineSource } from "./ir.js";
 
 // Custom host easing labels stay opaque. A missing easing is distinct from
 // "linear", including on the final key. Hosts own the interpolation rules.
@@ -56,7 +56,7 @@ function checkKey(k: HostTrack[number], previous: number) {
   throw Error("invalid host easing");
 }
 
-function isRecord(v: unknown) {
+function isRecord(v: unknown): v is Record<string, unknown> {
   return (
     !!v &&
     typeof v === "object" &&
@@ -149,6 +149,10 @@ export function emitTrackBatch(tracks: readonly NumericTrack[]): string {
 /** For build plugins that can rewrite each output reference. Keep indices
  * in the build process and ship only the generated module and bound slots. */
 export function compileTrackBatch(tracks: readonly NumericTrack[]) {
+  const { sorted, indices } = remapBatch(tracks);
+  return { source: batchSource(sorted), indices };
+}
+function remapBatch(tracks: readonly NumericTrack[]) {
   const { rows, order } = planBatch(tracks);
   const sorted: HostTrack[] = [],
     indices: number[] = new Array(rows.length);
@@ -164,7 +168,103 @@ export function compileTrackBatch(tracks: readonly NumericTrack[]) {
     }
     indices[id] = slot;
   }
-  return { source: batchSource(sorted), indices };
+  return { sorted, indices };
+}
+
+/** Emit a static tree with named exports. Only declared channels can become
+ * readers. The host assigns clocks, and may leave any track as numeric keys. */
+export function emitTrackTree(
+  data: Readonly<Record<string, unknown>>,
+  options: {
+    channels: ReadonlySet<string>;
+    clock?: (path: readonly string[]) => string | undefined;
+  },
+): string {
+  const plain: NumericTrack[] = [];
+  const groups = new Map<
+    string,
+    { name: string; tracks: NumericTrack[]; slots: number[] }
+  >();
+  const parts: (string | (() => string))[] = [];
+  function visit(value: unknown, path: string[]) {
+    const key = path[path.length - 1];
+    if (Array.isArray(value)) {
+      if (options.channels.has(key) && Array.isArray(value[0])) {
+        const clock = options.clock?.(path);
+        if (clock === undefined) {
+          parts.push("raw[" + (plain.push(value as NumericTrack) - 1) + "]");
+          return;
+        }
+        let group = groups.get(clock);
+        if (!group) {
+          group = { name: "b" + groups.size, tracks: [], slots: [] };
+          groups.set(clock, group);
+        }
+        const index = group.tracks.push(value as NumericTrack) - 1;
+        parts.push(() => group.name + "[" + group.slots[index] + "]");
+        return;
+      }
+      parts.push("[");
+      for (let i = 0; i < value.length; i++) {
+        if (i) parts.push(",");
+        visit(value[i], [...path, String(i)]);
+      }
+      parts.push("]");
+    } else if (isRecord(value)) {
+      parts.push("{");
+      Object.entries(value).forEach(([name, item], i) => {
+        if (i) parts.push(",");
+        parts.push(field(name) + ":");
+        visit(item, [...path, name]);
+      });
+      parts.push("}");
+    } else if (
+      value === null ||
+      typeof value === "boolean" ||
+      typeof value === "number" ||
+      typeof value === "string"
+    )
+      parts.push(literal(value));
+    else throw Error("expected static data at " + path.join("."));
+  }
+  Object.entries(data).forEach(([name, value], i) => {
+    if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name))
+      throw Error("invalid export name");
+    parts.push("const v" + i + "=");
+    visit(value, [name]);
+    parts.push(";export {v" + i + " as " + name + "};");
+  });
+  if (!plain.length && !groups.size)
+    throw Error("expected at least one numeric track");
+  function expression(rows: readonly HostTrack[]) {
+    return (
+      "(()=>{" +
+      emit(
+        { list: Object.fromEntries(rows.entries()) },
+        "keys",
+        true,
+        "return ",
+      ) +
+      "})()"
+    );
+  }
+  let source = plain.length ? "const raw=" + expression(plain) + ";" : "";
+  if (groups.size)
+    source += 'import {bindTrackBatch} from "@motionc/runtime/phaser";';
+  for (const group of groups.values()) {
+    const { sorted, indices } = remapBatch(group.tracks);
+    group.slots = indices;
+    source +=
+      "const " +
+      group.name +
+      "=bindTrackBatch({rows:" +
+      expression(sorted) +
+      "});";
+  }
+  return (
+    source +
+    parts.map((part) => (typeof part === "string" ? part : part())).join("")
+  );
 }
 
 function emit(
@@ -354,7 +454,7 @@ function decoder(pool: (HostCurve | null)[], radix: number, indexed: boolean) {
 
 /** Keep clip timing and events as data. The host controls time and sampling. */
 export function buildTrackModule(
-  input: IR,
+  input: TimelineSource,
   layout: TrackLayout = "keys",
 ): string {
   const ir = parseIR(input);
@@ -366,7 +466,12 @@ export function buildTrackModule(
       ),
     ]),
   );
-  const meta = { duration: ir.duration, loop: ir.loop, events: ir.events };
+  const meta = {
+    duration: ir.duration,
+    loop: ir.loop,
+    events: ir.events,
+    ...(ir.markers && { markers: ir.markers }),
+  };
   return (
     "export const timeline=" +
     literal(meta) +

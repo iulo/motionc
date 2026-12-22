@@ -1,3 +1,4 @@
+import { clipInfo } from "@motionc/runtime";
 import { z } from "zod";
 import { pack } from "./pack.js";
 import {
@@ -98,7 +99,8 @@ export function compileCapture(
     loop: tracks.loop,
     layers: tracks.layers.length,
     uniqueTracks: tracks.tracks.length,
-    precision: runtime[9] ? "balanced" : "exact",
+    ...(tracks.markers && { markers: tracks.markers }),
+    precision: clipInfo(runtime).precision,
     timelineExact: exact.ok,
     nativeVisual: "untested",
     diagnostics: summary.diagnostics,

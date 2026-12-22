@@ -11,6 +11,10 @@ npm exec -- motionc build timeline.json --target runtime -o clip.json
 npm exec -- motionc verify timeline.json clip.json --exact
 ```
 
+Run `motionc build timeline.json --target markers` to print the resolved
+[named frame constants](https://github.com/iulo/motionc/blob/main/docs/reference.md#named-frames-in-json).
+Marked runtime clips also include those constants in `clipInfo(clip).markers`.
+
 ## Install coding assistant skills
 
 From your app directory, run `npx motionc skills install` to copy the four

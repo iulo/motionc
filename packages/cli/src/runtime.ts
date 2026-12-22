@@ -10,7 +10,6 @@ export {
   trackIndex,
   bindSampler,
   clipInfo,
-  clipPrecision,
   type Precision,
   type RuntimeClip,
   type RuntimeLayer,

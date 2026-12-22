@@ -47,6 +47,7 @@ export function inspectBinding(input: IR, binding: string) {
     id: layer.id,
     binding,
     durationMs: ir.duration,
+    ...(ir.markers && { markers: ir.markers }),
     loop: ir.loop,
     channels,
   };
@@ -111,6 +112,7 @@ function summarize<T>({ ir, labels, source, diagnostics }: TimelineInput<T>) {
     source,
     diagnostics,
     durationMs: ir.duration,
+    ...(ir.markers && { markers: ir.markers }),
     loop: ir.loop,
     events: ir.events,
     units: {

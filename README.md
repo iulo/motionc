@@ -119,6 +119,16 @@ For `fade.json`, use a single writer, `notice(v) { notice.style.opacity = String
 keyframes name becomes the binding name. The [supported CSS subset](docs/reference.md#accepted-source-profiles)
 also accepts transforms in the order `translate(...) rotate(...) scale(...)`.
 
+### Read a named frame
+
+Declare `requiredMarkers` in the [source JSON](examples/markers.motion.json).
+Wrap a key as `{"mark":"departAt","key":[120,5,"linear"]}` to export its time
+in milliseconds, or add `"take":"value"` for its original value.
+Run `npx motionc build examples/markers.motion.json --target markers` to
+inspect the constants. Read `clipInfo(clip).markers.departAt` at setup.
+Keep the annotated source for editing and upgrade the player with marked
+assets. [JSON and snapshot annotations](docs/reference.md#named-frames-in-json)
+
 ### In Phaser
 
 Run `npm install @motionc/runtime` in your Phaser app. With the same

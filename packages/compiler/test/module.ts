@@ -355,3 +355,47 @@ test("build-time indices map original bindings to sorted shared output slots", a
     ]),
   );
 });
+
+test("static trees keep data, raw keys and separate clocks without leaking bindings", async () => {
+  const { emitTrackTree } = await import("@motionc/compiler");
+  const { sampleTrack } = await import("@motionc/runtime/phaser");
+  const row = [
+    [0, 1],
+    [5, 1],
+    [15, 3],
+  ] as const;
+  const input = {
+    a: { x: row, y: row, at: 5, tag: "</script>" },
+    b: [{ x: row }],
+    raw: { x: row },
+    value: -0,
+  };
+  const options = {
+    channels: new Set(["x", "y"]),
+    clock: (path: readonly string[]) =>
+      path[0] === "raw" ? undefined : path[0],
+  };
+  const code = emitTrackTree(input, options);
+  assert.doesNotMatch(code, /<\/script>/);
+  const built = await evaluate(
+    code.replace(
+      '"@motionc/runtime/phaser"',
+      JSON.stringify(import.meta.resolve("@motionc/runtime/phaser")),
+    ),
+  );
+  assert.deepEqual(built.raw.x, row);
+  assert.equal(built.a.x, built.a.y);
+  assert.notEqual(built.a.x, built.b[0].x);
+  assert.equal(built.a.tag, input.a.tag);
+  assert.ok(Object.is(built.value, -0));
+  for (const t of [100, 0, 5, 10, 7, 7, 15, NaN]) {
+    assert.equal(sampleTrack(built.a.x, t), sampleTrack(row, t));
+    assert.equal(sampleTrack(built.b[0].x, 10), 2);
+    assert.equal(sampleTrack(built.a.y, t), sampleTrack(row, t));
+  }
+  assert.throws(() => emitTrackTree({ "x;bad": row }, options), /export name/);
+  assert.throws(
+    () => emitTrackTree({ a: { x: row }, fn: () => 1 }, options),
+    /static data/,
+  );
+});

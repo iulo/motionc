@@ -83,7 +83,7 @@ test("runtime shares columns independently and keeps every cue, key, alias and c
   assert.equal(clip[3][0][2], clip[3][1][2]);
   assert.equal(clip[3][2][1], clip[3][3][1]);
   assert.equal(clip[3][2][1], clip[3][5][1]);
-  assert.deepEqual(clip[8], source.events);
+  assert.deepEqual(clip[8].e, source.events);
 });
 
 test("direct samples match IR for negative seeks, wraps, ties, holds, steps and Bézier overshoot", () => {
@@ -210,7 +210,7 @@ test("offline verification rejects invalid runtime references and mismatched col
     (x) => x[2][1].pop(),
     (x) => x[2][1].push(0),
     (x) => x[2][0].push("extra"),
-    (x) => x[8]!.push({ name: "past", time: 101 }),
+    (x) => x[8]!.e!.push({ name: "past", time: 101 }),
     (x) => Reflect.set(x, x.length, []),
   ] satisfies ((x: import("@motionc/runtime").RuntimeClip) => void)[]) {
     const clip = structuredClone(buildRuntime(source, { precision: "exact" }));

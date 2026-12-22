@@ -8,7 +8,7 @@ import { mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { parseArgs } from "node:util";
 import {
-  clipPrecision,
+  clipInfo,
   type RuntimeClip,
   bindUI,
   pack,
@@ -47,12 +47,13 @@ ${skillsHelp}
  analyze IR.json
  optimize IR.json --lossless | --trim-holds
  verify SOURCE.json CANDIDATE.json [--exact]
- build IR.json --target json|runtime|module|indexed
+ build IR.json --target json|runtime|module|indexed|markers
  Runtime JSON only: [--precision exact|balanced] (default balanced)
 Exit 0 success, 1 input/IO, 2 usage, 3 mismatch`;
 function analyze(ir: IR, encoded: unknown) {
   const bytes = Buffer.from(JSON.stringify(encoded));
   return {
+    ...(ir.markers && { markers: ir.markers }),
     keyframes: ir.tracks.reduce((sum, k) => sum + k.length, 0),
     tracks: ir.tracks.length,
     rawBytes: bytes.length,
@@ -121,6 +122,7 @@ function run() {
       v.target !== "json" &&
       v.target !== "runtime" &&
       v.target !== "module" &&
+      v.target !== "markers" &&
       v.target !== "indexed") ||
     (cmd === "optimize" && !!v.lossless === !!v["trim-holds"]) ||
     (css && !v.duration) ||
@@ -172,7 +174,7 @@ function run() {
       encoded,
       ir,
       mode: Array.isArray(encoded)
-        ? clipPrecision(encoded as RuntimeClip)
+        ? clipInfo(encoded as RuntimeClip).precision
         : undefined,
     };
   }
@@ -271,6 +273,7 @@ function run() {
         return report;
       }
       default:
+        if (v.target === "markers") return ir.markers ?? {};
         if (v.target === "module") return buildTrackModule(ir);
         if (v.target === "indexed") return buildTrackModule(ir, "indexed");
         return v.target === "runtime"

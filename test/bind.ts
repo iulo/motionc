@@ -38,6 +38,8 @@ test("bindings keep timeline, source IDs and channels while changing only the ta
   assert.deepEqual(report.unused, []);
   assert.ok(clip);
   assert.deepEqual(clipInfo(clip), {
+    precision: "exact",
+    markers: {},
     durationMs: 1200,
     loop: false,
     events: [],
@@ -138,6 +140,8 @@ test("IR binding differs from id, preserves constant frame tracks, events and al
   assert.deepEqual(report.unused, ["spare"]);
   assert.ok(clip);
   assert.deepEqual(clipInfo(clip), {
+    precision: "balanced",
+    markers: {},
     durationMs: 100,
     loop: true,
     events: raw.events,

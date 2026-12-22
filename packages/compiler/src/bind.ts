@@ -105,6 +105,7 @@ export function bindTimeline(
     issues,
     unused: [...keys.keys()].filter((k) => !used.has(k)),
     diagnostics: summary.diagnostics,
+    ...(tracks.markers && { markers: tracks.markers }),
   };
   if (issues.length)
     return { report: { ok: false, ...report }, clip: null } as const;

@@ -11,7 +11,7 @@ import {
   type IR,
 } from "@motionc/cli";
 import {
-  clipPrecision,
+  clipInfo,
   createTrackReader,
   createSampler,
   trackIndex,
@@ -51,7 +51,7 @@ const ir = parseIR({
 });
 test("balanced projects shared columns once and retains bindings, cues, ties and discrete frames", () => {
   const clip = buildRuntime(ir);
-  assert.equal(clipPrecision(clip), "balanced");
+  assert.equal(clipInfo(clip).precision, "balanced");
   assert.deepEqual(clip, buildRuntime(ir, { precision: "balanced" }));
   const decoded = expandRuntime(JSON.parse(JSON.stringify(clip)));
   assert.deepEqual(decoded.events, ir.events);
@@ -76,14 +76,14 @@ test("balanced projects shared columns once and retains bindings, cues, ties and
     },
   ];
   const bound = bindUI(ir, "ir", targets).clip!;
-  assert.equal(clipPrecision(bound), "balanced");
+  assert.equal(clipInfo(bound).precision, "balanced");
   assert.equal(createSampler(bound)(0)[0].binding, "badge");
   assert.deepEqual(expandRuntime(bound).tracks, decoded.tracks);
   const exact = buildRuntime(ir, { precision: "exact" });
-  assert.equal(clipPrecision(exact), "exact");
+  assert.equal(clipInfo(exact).precision, "exact");
   assert.ok(verifyExact(ir, expandRuntime(exact)).ok);
   assert.throws(() => buildRuntime(ir, { precision: "fast" as never }));
-  Reflect.set(clip, 9, "?");
+  Reflect.set(clip, 8, { p: "?" });
   assert.throws(() => expandRuntime(clip));
   assert.throws(() => createSampler(clip));
 });
@@ -103,7 +103,7 @@ test("unsafe overshoot or span falls back to exact for the entire clip", () => {
 });
 function compare(source: IR) {
   const clip = buildRuntime(source);
-  assert.equal(clipPrecision(clip), "balanced");
+  assert.equal(clipInfo(clip).precision, "balanced");
   const read = createSampler(clip);
   for (let i = -1; i <= 512; i++) {
     const t = (i / 512) * source.duration;
@@ -152,7 +152,7 @@ test("balanced preserves subtle transitions and rejects excessive overshoot", ()
     ],
   });
   const clip = buildRuntime(source);
-  assert.equal(clipPrecision(clip), "balanced");
+  assert.equal(clipInfo(clip).precision, "balanced");
   assert.ok(verifyExact(source, expandRuntime(clip)).ok);
   compare(source);
 });
@@ -187,7 +187,7 @@ test("balanced selects smaller wire data and still detects altered values", () =
     ],
   });
   const clip = buildRuntime(source);
-  assert.equal(clipPrecision(clip), "balanced");
+  assert.equal(clipInfo(clip).precision, "balanced");
   const decoded = expandRuntime(clip);
   assert.ok(verifyBalanced(source, decoded).ok);
   assert.equal(decoded.tracks[0][0][1], 0.12);

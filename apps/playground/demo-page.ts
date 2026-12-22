@@ -2,7 +2,7 @@ import type { DemoClips } from "./demo.ts";
 import type { Prop } from "@motionc/runtime";
 import type { IR } from "@motionc/compiler";
 import { sample } from "@motionc/compiler/sample";
-import { createSampler, clipPrecision } from "@motionc/runtime";
+import { createSampler, clipInfo } from "@motionc/runtime";
 
 type Reader = ReturnType<typeof createSampler>;
 const clips: DemoClips = JSON.parse(
@@ -205,7 +205,10 @@ const examples: Record<string, [string, string, Prop, number]> = {
 };
 function select(n: string) {
   byId("detail").textContent =
-    examples[n][0] + " Precision: " + clipPrecision(clips[n].runtime) + ".";
+    examples[n][0] +
+    " Precision: " +
+    clipInfo(clips[n].runtime).precision +
+    ".";
   byId<HTMLAnchorElement>("credit").href =
     "https://github.com/figma/mcp-server-guide/blob/e72fb1f3551281c6e044c1fc6fcdb7e70317ff1e/skills/" +
     examples[n][1];
@@ -255,7 +258,7 @@ byId("measure").onclick = () => {
   const reps = 4000;
   const prop = examples[name][2];
   const limit =
-    clipPrecision(clips[name].runtime) === "exact"
+    clipInfo(clips[name].runtime).precision === "exact"
       ? 0
       : ["x", "y", "rotation"].includes(prop)
         ? 0.1

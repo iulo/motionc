@@ -129,6 +129,9 @@ importers:
       '@motionc/compiler':
         specifier: workspace:*
         version: link:../compiler
+      '@motionc/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       zod:
         specifier: 4.1.12
         version: 4.1.12

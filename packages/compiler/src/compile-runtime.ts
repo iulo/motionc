@@ -1,5 +1,13 @@
+import { markerMap } from "./marker-map.js";
 import { z } from "zod";
-import { parseIR, props, curve, type IR, type Key } from "./ir.js";
+import {
+  parseIR,
+  props,
+  curve,
+  type TimelineSource,
+  type IR,
+  type Key,
+} from "./ir.js";
 import { shareTracks } from "./optimize.js";
 import { verifyExact } from "./verify.js";
 import { deflateSync, strToU8 } from "fflate";
@@ -50,23 +58,27 @@ function rank<T>(rows: T[], refs: number[][], column?: number) {
 
 export type RuntimeOptions = { precision?: Precision };
 export function buildRuntime(
-  source: IR,
+  source: TimelineSource,
   { precision = "balanced" }: RuntimeOptions = {},
 ): RuntimeClip {
   if (precision !== "exact" && precision !== "balanced")
     throw Error("invalid precision");
-  const original = shareTracks(source);
+  const normalized = parseIR(source);
+  const original = shareTracks(normalized);
   const selected = precision === "balanced" ? selectBalanced(original) : null;
   const clip = selected?.clip ?? encode(original, false);
   const check = verifyExact(
-    selected?.timeline ?? source,
+    selected?.timeline ?? normalized,
     expandRuntime(JSON.parse(JSON.stringify(clip))),
   );
   if (!check.ok) throw Error("runtime mismatch at " + check.mismatch);
   return clip;
 }
 
-// Score the actual wire representation, including indices and shared columns.
+// Score playback data only: marker names and events cannot change precision.
+function playbackBytes(clip: RuntimeClip) {
+  return strToU8(JSON.stringify(clip.slice(0, 8)));
+}
 // The gzip wrapper is fixed length. Pin a portable DEFLATE implementation
 // to keep compilation and verification deterministic across hosts.
 function selectBalanced(original: IR) {
@@ -81,11 +93,11 @@ function selectBalanced(original: IR) {
     }
     const size = (bytes: Uint8Array) => deflateSync(bytes, { level: 9 }).length;
     if (bestSize === undefined) {
-      const first = strToU8(JSON.stringify(best.clip));
+      const first = playbackBytes(best.clip);
       baselineBytes = first.length;
       bestSize = size(first);
     }
-    const bytes = strToU8(JSON.stringify(clip));
+    const bytes = playbackBytes(clip);
     if (bytes.length > baselineBytes) continue;
     const compressed = size(bytes);
     if (compressed < bestSize) {
@@ -141,8 +153,13 @@ function encode(ir: IR, balanced: boolean): RuntimeClip {
     easings.data,
     curves.data,
   ];
-  if (ir.events.length || balanced) clip[8] = ir.events;
-  if (balanced) clip[9] = "b";
+  if (balanced || ir.events.length || ir.markers) {
+    clip[8] = {
+      ...(balanced && { p: "b" as const }),
+      ...(ir.events.length && { e: ir.events }),
+      ...(ir.markers && { m: ir.markers }),
+    };
+  }
   return clip;
 }
 
@@ -168,14 +185,24 @@ const schema = z.tuple([
   z.array(column),
   z.array(z.array(index).min(1)),
   z.array(curve),
-  z.array(z.strictObject({ name: z.string(), time: z.number() })).optional(),
-  z.literal("b").optional(),
+  z
+    .strictObject({
+      p: z.literal("b").optional(),
+      e: z
+        .array(z.strictObject({ name: z.string(), time: z.number() }))
+        .min(1)
+        .optional(),
+      m: markerMap.optional(),
+    })
+    .refine((meta) => !!(meta.p || meta.e || meta.m))
+    .optional(),
 ]);
 
 // Offline only. Validate the wire format before checking timeline semantics.
 export function expandRuntime(input: unknown): IR {
-  const [, d, rows, refs, times, values, easings, curves, events = []] =
+  const [, d, rows, refs, times, values, easings, curves, metadata] =
     schema.parse(input);
+  const { e: events = [], m: markers } = metadata ?? {};
   for (const row of easings)
     if (row.some((i) => i >= curves.length)) throw Error("invalid curve index");
   const tracks = refs.map(([a, b, c], i) => {
@@ -207,6 +234,7 @@ export function expandRuntime(input: unknown): IR {
     loop: d < 0,
     boundary: "hold",
     events,
+    ...(markers && { markers }),
     layers,
     tracks,
   });

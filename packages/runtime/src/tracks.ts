@@ -11,7 +11,8 @@ export type NumericTrack = readonly (readonly [
   value: number,
   outgoing?: TrackEase,
 ])[];
-type TrackInput = NumericTrack | PreparedTrack;
+export type TrackReader = (time: number) => number;
+export type TrackInput = NumericTrack | PreparedTrack | TrackReader;
 export type TransformTracks<T extends TrackInput = NumericTrack> = Partial<
   Record<"x" | "y" | "scale" | "scaleX" | "scaleY" | "rotation" | "alpha", T>
 >;
@@ -246,11 +247,16 @@ export function createTrackBatch(
 
 /** Sorted keys, with the last key at a repeated timestamp winning on a seek. */
 export function sampleTrack(
-  keys: NumericTrack | undefined,
+  input: TrackInput | undefined,
   time: number,
   fallback = 0,
 ) {
-  if (!keys?.length) return fallback;
+  if (typeof input === "function") return input(time);
+  if (!input) return fallback;
+  if (!Array.isArray(input))
+    return samplePreparedTrack(input as PreparedTrack, time, fallback);
+  const keys: NumericTrack = input;
+  if (!keys.length) return fallback;
   let right = keys.length - 1;
   const last = keys[right];
   if (!(time < last[0])) return last[1];
@@ -277,11 +283,19 @@ export function sampleTrack(
   return a + (b - a) * (from.length === 2 ? p : trackEase(p, from[2]));
 }
 
-function readTrack(track: TrackInput | undefined, time: number, fallback = 0) {
-  if (!track) return fallback;
-  return Array.isArray(track)
-    ? sampleTrack(track, time, fallback)
-    : samplePreparedTrack(track as PreparedTrack, time, fallback);
+/** Lazy, clock-local readers. Sibling properties share one sample per timestamp. */
+export function bindTrackBatch(batch: CompiledTrackBatch): TrackReader[] {
+  let sample: ReturnType<typeof createTrackBatch> | undefined;
+  let previous = NaN;
+  let values: readonly number[];
+  return batch.rows.map((_, slot) => (time: number) => {
+    if (time !== previous) {
+      sample ??= createTrackBatch(batch);
+      values = sample(time);
+      previous = time;
+    }
+    return values[slot];
+  });
 }
 
 interface PoseTarget {
@@ -322,21 +336,21 @@ export function applyTracks(
   opacity = 1,
   baseScale?: readonly [number, number],
 ) {
-  const alpha = readTrack(tracks.alpha, time, 1) * opacity;
+  const alpha = sampleTrack(tracks.alpha, time, 1) * opacity;
   if (target.visible !== alpha > 0) target.setVisible(alpha > 0);
   if (alpha <= 0) return;
-  const scale = readTrack(tracks.scale, time, 1);
+  const scale = sampleTrack(tracks.scale, time, 1);
   if (unit !== 0) {
-    x += unit * readTrack(tracks.x, time);
-    y += unit * readTrack(tracks.y, time);
+    x += unit * sampleTrack(tracks.x, time);
+    y += unit * sampleTrack(tracks.y, time);
   }
   applyPose(
     target,
     x,
     y,
-    readTrack(tracks.scaleX, time, scale) * (baseScale?.[0] ?? 1),
-    readTrack(tracks.scaleY, time, scale) * (baseScale?.[1] ?? 1),
-    readTrack(tracks.rotation, time),
+    sampleTrack(tracks.scaleX, time, scale) * (baseScale?.[0] ?? 1),
+    sampleTrack(tracks.scaleY, time, scale) * (baseScale?.[1] ?? 1),
+    sampleTrack(tracks.rotation, time),
     alpha,
   );
 }
@@ -369,24 +383,24 @@ export function bindImageTracks(
   const { x, y, displayWidth: width, displayHeight: height } = image;
   return (time: number | undefined, restAlpha = 0) => {
     const rest = time === undefined;
-    const alpha = rest ? restAlpha : readTrack(tracks.alpha, time, 1);
+    const alpha = rest ? restAlpha : sampleTrack(tracks.alpha, time, 1);
     image.setVisible(alpha > 0);
     if (alpha <= 0) return;
-    const size = rest ? 1 : readTrack(tracks.scale, time, 1);
-    const w = rest ? width : width * readTrack(tracks.scaleX, time, size);
-    const h = rest ? height : height * readTrack(tracks.scaleY, time, size);
+    const size = rest ? 1 : sampleTrack(tracks.scale, time, 1);
+    const w = rest ? width : width * sampleTrack(tracks.scaleX, time, size);
+    const h = rest ? height : height * sampleTrack(tracks.scaleY, time, size);
     const angle = rest
       ? baseAngle
-      : baseAngle + readTrack(tracks.rotation, time);
+      : baseAngle + sampleTrack(tracks.rotation, time);
     const c = Math.cos(angle),
       s = Math.sin(angle);
     const left =
       x +
-      (rest ? 0 : unit * readTrack(tracks.x, time)) +
+      (rest ? 0 : unit * sampleTrack(tracks.x, time)) +
       (width - w * c + h * s) / 2;
     const top =
       y +
-      (rest ? 0 : unit * readTrack(tracks.y, time)) +
+      (rest ? 0 : unit * sampleTrack(tracks.y, time)) +
       (height - w * s - h * c) / 2;
     image.setAlpha(Math.max(0, Math.min(1, alpha)));
     image.setPosition(left, top);

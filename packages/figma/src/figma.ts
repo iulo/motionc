@@ -4,6 +4,7 @@ import {
   parseIR,
   type Curve,
   type Key,
+  type TimelineSource,
   type Prop,
 } from "@motionc/compiler";
 const mapping = {
@@ -55,6 +56,8 @@ function binding<V extends z.ZodType, E extends z.ZodType>(value: V, ease: E) {
             z.strictObject({
               id,
               timelinePosition: z.number(),
+              mark: id.optional(),
+              take: z.enum(["time", "value", "x", "y"]).optional(),
               value,
               easing: ease,
             }),
@@ -67,6 +70,7 @@ function binding<V extends z.ZodType, E extends z.ZodType>(value: V, ease: E) {
 const names = Object.keys(mapping) as (keyof typeof mapping)[];
 const snapshot = z.strictObject({
   snapshot: z.literal(1),
+  requiredMarkers: z.array(id).optional(),
   duration: z.number().positive(),
   loop: z.boolean(),
   easingAt: z.enum(["start", "end"]),
@@ -121,7 +125,7 @@ export function importFigma(input: unknown) {
 }
 export function readFigma(input: unknown) {
   const data = format.parse(input),
-    tracks: Key[][] = [];
+    tracks: TimelineSource["tracks"] = [];
   const labels = new Map<string, { name: string; parentId: string | null }>();
   if (data.snapshot === 2) {
     for (const { id, name, parentId } of data.nodes)
@@ -153,22 +157,36 @@ export function readFigma(input: unknown) {
         throw Error("invalid base for " + name);
       function emit(p: Prop, axis?: "x" | "y") {
         if (channels[p] !== undefined) throw Error("overlapping channel " + p);
-        const frames = keys.map((k, i): Key => {
-          const owner = data.easingAt === "start" ? k : keys[i + 1];
-          const v = k.value;
-          if ((v.type === "VECTOR") !== xy)
-            throw Error("invalid value for " + name);
-          const scalar = v.type === "VECTOR" ? v.value[axis!] : v.value;
-          const reverse =
-            p === "rotation" &&
-            data.snapshot === 2 &&
-            data.rotation === "counterclockwise";
-          return [
-            k.timelinePosition * 1000,
-            reverse && scalar !== 0 ? -scalar : scalar,
-            owner ? convert(owner.easing) : "linear",
-          ];
-        });
+        const frames = keys.map(
+          (k, i): TimelineSource["tracks"][number][number] => {
+            const owner = data.easingAt === "start" ? k : keys[i + 1];
+            const v = k.value;
+            if ((v.type === "VECTOR") !== xy)
+              throw Error("invalid value for " + name);
+            const scalar = v.type === "VECTOR" ? v.value[axis!] : v.value;
+            const reverse =
+              p === "rotation" &&
+              data.snapshot === 2 &&
+              data.rotation === "counterclockwise";
+            const key: Key = [
+              k.timelinePosition * 1000,
+              reverse && scalar !== 0 ? -scalar : scalar,
+              owner ? convert(owner.easing) : "linear",
+            ];
+            if (k.mark === undefined) {
+              if (k.take !== undefined) throw Error("take requires mark");
+              return key;
+            }
+            const take = k.take ?? "time";
+            if (take === "time")
+              return axis === "y" ? key : { mark: k.mark, key };
+            if (xy ? take === "value" : take !== "value")
+              throw Error("invalid marker component for " + name);
+            return !xy || axis === take
+              ? { mark: k.mark, take: "value", key }
+              : key;
+          },
+        );
         channels[p] = tracks.push(frames) - 1;
       }
       if (xy) {
@@ -180,6 +198,7 @@ export function readFigma(input: unknown) {
   });
   const ir = parseIR({
     version: 1,
+    requiredMarkers: data.requiredMarkers,
     duration: data.duration * 1000,
     loop: data.loop,
     boundary: "hold",

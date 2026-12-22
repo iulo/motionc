@@ -37,3 +37,6 @@ For custom track formats, `hostModules(new Map([[absolutePath, emit]]))`
 from the Vite entry creates a build-only plugin. Use normalized absolute
 paths and trusted callbacks returning ES module code. Register custom
 JSON under ordinary `.json` names. The host owns interpolation and units.
+
+For numeric exports, [named frames](https://github.com/iulo/motionc/blob/main/docs/reference.md#named-frames-in-numeric-exports)
+let a host read a time or value before batch compilation trims constant keys.

@@ -13,6 +13,7 @@
   ],
   "types": "./dist/index.d.ts",
   "exports": {
+    "./markers": "./dist/markers.js",
     "./vite": "./dist/vite.js",
     ".": "./dist/index.js",
     "./sample": "./dist/sample.js",

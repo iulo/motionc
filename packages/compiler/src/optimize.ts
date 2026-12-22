@@ -1,4 +1,4 @@
-import { parseIR, props, type IR, type Key } from "./ir.js";
+import { parseIR, props, type TimelineSource, type Key } from "./ir.js";
 function trim(keys: Key[]) {
   let a = 0,
     b = keys.length - 1;
@@ -10,14 +10,14 @@ function trim(keys: Key[]) {
   return keys.slice(a, b + 1);
 }
 /** Sample-equivalent trimming. For exact keys use shareTracks. */
-export function optimize(input: IR) {
+export function optimize(input: TimelineSource) {
   return pool(input, true);
 }
 // Consumers that address raw keys need to keep even equal-value endpoints.
-export function shareTracks(input: IR) {
+export function shareTracks(input: TimelineSource) {
   return pool(input, false);
 }
-function pool(input: IR, trimEnds: boolean) {
+function pool(input: TimelineSource, trimEnds: boolean) {
   const ir = parseIR(input);
   const tracks: Key[][] = [],
     seen = new Map<string, number>();

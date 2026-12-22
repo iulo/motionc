@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@motionc/compiler": "workspace:*",
+    "@motionc/runtime": "workspace:*",
     "zod": "4.1.12"
   },
   "repository": {

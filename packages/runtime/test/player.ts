@@ -21,7 +21,13 @@ test("standalone player samples a sparse opacity track and wraps", () => {
   ];
   const at = createSampler(clip);
   assert.equal(at(150)[0].values.opacity, 0.5);
-  assert.deepEqual(clipInfo(clip), { durationMs: 100, loop: true, events: [] });
+  assert.deepEqual(clipInfo(clip), {
+    durationMs: 100,
+    loop: true,
+    events: [],
+    precision: "exact",
+    markers: {},
+  });
   let opacity;
   bindSampler(clip, { tag: (values) => (opacity = values.opacity) })(-25);
   assert.equal(opacity, 0.75);
@@ -37,8 +43,7 @@ test("balanced samples stay consistent across holds, linear segments, seeks and 
     [[0, 90, 0, 90]],
     [[0, 1, 0, 1]],
     ["ease", "linear"],
-    [],
-    "b",
+    { p: "b" },
   ];
   const sample = createSampler(clip);
   const at = (ms: number) => sample(ms)[0].values.x!;
@@ -71,8 +76,7 @@ test("balanced samplers and track readers isolate clocks sharing a curve", () =>
     [[0, 1]],
     [[0, 0]],
     ["ease"],
-    [],
-    "b",
+    { p: "b" },
   ];
   const sample = createSampler(clip),
     other = createSampler(clip);
@@ -103,7 +107,7 @@ test("held columns update across skipped intervals, ties, wraps and reverse seek
     ["linear"],
   ];
   for (const precision of [undefined, "b"] as const) {
-    clip[9] = precision;
+    clip[8] = precision ? { p: precision } : undefined;
     const read = createColumnSampler(clip);
     const readers = clip[3].map((_, i) => createTrackReader(clip, i));
     for (const t of [

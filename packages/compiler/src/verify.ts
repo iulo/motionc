@@ -59,6 +59,7 @@ export function verifyExact(source: unknown, candidate: unknown) {
 function firstDifference(a: IR, b: IR): string | null {
   for (const field of ["version", "duration", "loop", "boundary"] as const)
     if (a[field] !== b[field]) return field;
+  if (JSON.stringify(a.markers) !== JSON.stringify(b.markers)) return "markers";
   if (a.events.length !== b.events.length) return "events.length";
   for (const [i, e] of a.events.entries()) {
     if (e.time !== b.events[i].time || e.name !== b.events[i].name)

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "duration": 480,
+  "boundary": "hold",
+  "loop": false,
+  "events": [],
+  "requiredMarkers": ["originX", "departAt"],
+  "layers": [{ "id": "panel", "binding": "panel", "channels": { "x": 0 } }],
+  "tracks": [
+    [
+      { "mark": "originX", "take": "value", "key": [0, -20.123456, "linear"] },
+      [50, -20.123456, "linear"],
+      { "mark": "departAt", "key": [120, -20.123456, "ease-out"] },
+      [480, 0, "linear"]
+    ]
+  ]
+}

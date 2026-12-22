@@ -69,7 +69,7 @@ mc bind examples/bindings/add.json examples/bindings/targets.json --format figma
 always reports a completed match attempt on stdout. A mapping conflict exits
 3 and produces no asset. Schema and file failures exit 1. See the
 [binding guide](bindings.md) for the manifest, error codes, integration and
-exactness checks. `clipInfo(clip)` returns durationMs, loop and events.
+exactness checks. `clipInfo(clip)` returns durationMs, loop, precision, events and markers.
 `bindSampler(clip, writers)` resolves all callbacks before the first draw.
 Both are exported from `@motionc/runtime`.
 
@@ -102,7 +102,7 @@ argument of `bindUI`, `bindTimeline` or `compileCapture(input, expected, options
   Choose `exact` to retain the original key values and reference solver results.
 
 Both preserve timestamps, ties, curve definitions, frame indices and events.
-Use `clipPrecision(clip)` or `motionc analyze clip.json` to check the effective mode.
+Use `clipInfo(clip).precision` or `motionc analyze clip.json` to check the effective mode.
 For a balanced candidate, `verify source.json clip.json` checks decoded keys
 against the deterministic rounded timeline. `verify --exact` always compares
 decoded timelines strictly, independent of the playback algorithm. Neither
@@ -193,15 +193,20 @@ their source timelines when upgrading the preview. Deploy the player and its
 assets together.
 
 ```text
-["mc", signedDuration, layers, tracks, times, values, easings, curves, events?, "b"?]
+["mc", signedDuration, layers, tracks, times, values, easings, curves, metadata?]
 ```
 
-Balanced clips include an event list (possibly empty) and a trailing `"b"`.
-Clips without that marker use exact playback.
+The optional metadata object stores only populated fields. `p: "b"` selects
+balanced precision, `e` holds ordered events and `m` holds marker constants.
+Omitting `p` selects exact precision. A negative duration enables looping.
+Zero duration is invalid. Rebuild clips from source when upgrading.
 
-The absolute duration is in milliseconds. A negative duration enables looping.
-Zero is invalid. An omitted event list means no events. To schedule events,
-read `const [, d, , , , , , , events = []] = clip` and use `Math.abs(d)`.
+```ts
+const { durationMs, loop, precision, events, markers } = clipInfo(clip);
+```
+
+Read this once at setup. Missing events and markers become an empty list
+and an empty map. Use the application clock to schedule events.
 
 A layer stores its binding, a bit mask, one track index per set bit in ascending
 order, and a final string ID only when it differs from the binding. Bits 0–6
@@ -263,6 +268,85 @@ function apply(sprite, elapsedMs) {
   sprite.x = sampleIndexed(dot.x, t, interpolate);
 }
 ```
+
+### Named frames in JSON
+
+[Example timeline](../examples/markers.motion.json). Wrap an individual
+`[timeMs, value, outgoingCurve]` with `{"mark":"departAt","key":[120,5,"linear"]}`.
+Use `"take":"value"` to extract the authored value instead of the time.
+Declare all names once in the timeline's top-level `requiredMarkers` array.
+Names are case-sensitive and unique across the timeline. Use a prefix to
+distinguish layers. Empty or blank names and `__proto__` are rejected.
+Marking both sides of a tied timestamp with distinct names is supported.
+
+```sh
+npx motionc build examples/markers.motion.json --target markers
+npx motionc build examples/markers.motion.json --target runtime -o slide.json
+npx motionc verify examples/markers.motion.json slide.json
+```
+
+`parseIR` resolves tags into a sorted `markers` map before trimming, track
+sharing, binding or rounding. A value marker retains the authored number
+even when balanced playback approximates it. Keep the marked source for
+editing. Normalized JSON, optimized tracks and packs carry resolved constants,
+so subsequent edits to those derivatives cannot move the constants. Never
+combine resolved `markers` and authoring tags in the same input.
+
+Use `clipInfo(clip).markers` once at setup, or `timeline.markers` in module
+and indexed exports. The runtime returns an empty map for unmarked clips. The markers
+target prints only the map (an empty object for unmarked input).
+Markers neither schedule callbacks nor change event order. Verification
+checks the map even when all sampled transforms match.
+
+For motionc Figma snapshots v1 and v2, attach `mark` and optional `take`
+directly to each chosen keyframe and declare `requiredMarkers` on the
+snapshot. Time is converted to milliseconds, and scalar rotation values use
+the imported clockwise convention. For a vector choose `"x"` or `"y"` as
+the selector, or omit it for time. These annotations belong to the saved
+snapshot. Figma and Dev Mode do not supply the business names automatically.
+
+### Named frames in numeric exports
+
+Use `markedTracks` from `@motionc/compiler` in the exporter, before compiling
+a batch. Put each name on the key it describes. The second argument lists
+the names the consumer requires. Missing, repeated or undeclared names
+fail the export.
+
+```ts
+import { markedTracks, compileTrackBatch } from "@motionc/compiler";
+
+const slide = markedTracks({ x: [
+  { mark: "originX", take: "value", key: [0, -20] },
+  [50, -20],
+  { mark: "departAt", key: [120, -20, "out"] },
+  [480, 0],
+]}, ["originX", "departAt"]);
+const { source, indices } = compileTrackBatch([slide.x]);
+const binding = { slot: indices[0], start: slide.departAt, origin: slide.originX };
+```
+
+The default selector copies the key time. `take: "value"` copies the
+authored number. Inserting a key before departure leaves the marker
+attached to the same key. Moving that key changes the exported time.
+Keep the tags in the editable source across re-exports. The exporter
+must supply them explicitly. Animation data alone does not identify
+which keys matter to the host.
+
+The returned channel contains plain numeric keys. Pass only channels to
+the batch compiler and emit the needed constants in host bindings.
+Pass all channels in the group together to reject collisions before object
+spread. The lightweight entry `@motionc/compiler/markers` exports only
+`markedTracks` and is suitable for source modules loaded during development.
+
+For nested static modules, `emitTrackTree(data, { channels, clock })`
+generates named ESM exports. Supply a set of channel names and a function
+from a path of field names and array indices to a shared clock ID.
+Return `undefined` to preserve the numeric arrays. The generated module
+uses `bindTrackBatch` from `@motionc/runtime/phaser` for each clock.
+Use `sampleTrack` or `applyTracks` for both arrays and compiled readers.
+Only assign a clock when the host samples those tracks together.
+
+### Numeric batches
 
 For numeric tracks sampled together, `emitTrackBatch(tracks)` produces a standalone ESM default export for `createTrackBatch` from `@motionc/runtime/phaser`. It preserves output order and sampled values, trims constant edges, and stores the activation order. Keep the source duration separately. See [precomputing a batch](../packages/runtime/PHASER.md#precompute-batch-order-at-build-time).
 

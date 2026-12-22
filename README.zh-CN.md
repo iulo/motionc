@@ -106,6 +106,21 @@ npx motionc verify fade.source.json fade.json
 
 导入生成的 `fade.json`，给 `bindSampler` 传入 `notice(v) { notice.style.opacity = String(v.opacity); }` 这一个回调即可。绑定名取自 `@keyframes` 后面的名字。每次导入一个动画，变换需按 `translate(...) rotate(...) scale(...)` 的顺序写全。[支持的 CSS 写法](docs/reference.md#accepted-source-profiles)
 
+### 让业务读取关键帧标记
+
+在[源 JSON](examples/markers.motion.json) 的 `requiredMarkers` 里声明名称，在对应帧上写
+`{"mark":"departAt","key":[120,5,"linear"]}`。默认提取毫秒时间，加上
+`"take":"value"` 则提取原始数值。插帧或调整时间后重新编译，标记随帧更新。
+
+```sh
+npx motionc build examples/markers.motion.json --target markers
+npx motionc build examples/markers.motion.json --target runtime -o slide.json
+```
+
+初始化时用 `clipInfo(clip).markers.departAt` 读取。标记不会自动触发回调。
+编辑时请保留带标记的源文件，编译产物只保留解析后的常量。带标记的产物需要同步升级播放器。
+[格式与 Figma 快照标注](docs/reference.md#named-frames-in-json)
+
 ### 接到 Phaser
 
 在 Phaser 项目中运行 `npm install @motionc/runtime`。把同一份 `cart.json` 预加载为 `cart`，再传入场景中已有的三个对象。
