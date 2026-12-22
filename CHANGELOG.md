@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0](https://github.com/iulo/motionc/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+### Features
+
+* prepare Phaser tracks and compile shared batches with remapped bindings ([267612d](https://github.com/iulo/motionc/commit/267612d1e1534a6450bed440d634ce7e48d12eff))
+
 ## [0.4.0](https://github.com/iulo/motionc/compare/v0.3.0...v0.4.0)
 
 ### Precision and compatibility

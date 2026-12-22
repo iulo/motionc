@@ -1,6 +1,6 @@
 {
   "name": "@motionc/runtime",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Dependency-free sampler and writers for compiled motionc clips",
   "type": "module",
   "license": "MIT",
