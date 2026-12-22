@@ -113,6 +113,7 @@ select:hover {
   background: #292e3c;
 }
 button:disabled {
+  transition: opacity 0.1s 0.25s;
   opacity: 0.52;
   cursor: wait;
 }
@@ -361,7 +362,15 @@ aside {
   color: white;
   border-radius: 6px;
 }
+/* Reserve the taller caption at each width and in both languages. */
+#hint span {
+  grid-area: 1 / 1;
+}
+#hint [aria-hidden="true"] {
+  visibility: hidden;
+}
 #hint {
+  display: grid;
   font-size: 13px;
   min-height: 56px;
   padding-bottom: 15px;

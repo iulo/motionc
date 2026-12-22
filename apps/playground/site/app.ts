@@ -96,18 +96,10 @@ function labels() {
       (zh ? "blob/main/README.zh-CN.md" : "#readme");
   text("lang", tr("中文", "EN"));
   text("ver", "v" + VERSION);
-  text(
-    "hint",
-    precision === "balanced"
-      ? tr(
-          "Allows bounded rounding for compact playback.",
-          "允许有限舍入误差，优先缩小播放数据。",
-        )
-      : tr(
-          "Preserves exact numeric sampling of the imported timeline.",
-          "保持导入时间线的数值采样精度。",
-        ),
-  );
+  for (const hint of document.querySelectorAll<HTMLElement>(
+    "#hint [data-mode]",
+  ))
+    hint.setAttribute("aria-hidden", String(hint.dataset.mode !== precision));
   for (const p of ["exact", "balanced"])
     el(p).setAttribute("aria-pressed", String(p === precision));
   text(
@@ -227,7 +219,7 @@ function display(input: Input, next: Data, p: Precision) {
     output = new Blob([JSON.stringify(clip)]);
   text("irSize", bytes(source.size));
   text("outSize", bytes(output.size));
-  text("gzip", "…");
+  if (changed) text("gzip", "…");
   const diff = 100 * (output.size / source.size - 1);
   text("saving", (diff > 0 ? "+" : "") + diff.toFixed(1) + "%");
   el("saving").style.color = diff > 0 ? "#ffc083" : "";
@@ -246,18 +238,36 @@ function display(input: Input, next: Data, p: Precision) {
   message(next.diagnostics.join(" · ").slice(0, 320));
 }
 let idle: Worker | undefined;
+let busyTimer: ReturnType<typeof setTimeout> | undefined;
+function setBusy(pending: boolean) {
+  clearTimeout(busyTimer);
+  if (pending) {
+    busyTimer = setTimeout(() => {
+      el("local").hidden = true;
+      el("busy").hidden = false;
+    }, 250);
+  } else {
+    el("busy").hidden = true;
+    el("local").hidden = false;
+  }
+}
 function load(input: Input, p: Precision) {
   job?.terminate();
-  const worker = (job = idle ?? new Worker("./compile.js", { type: "module" }));
+  const worker = (job =
+    idle ??
+    new Worker("./compile.js" + new URL(import.meta.url).search, {
+      type: "module",
+    }));
   idle = undefined;
   resetTests();
-  message(tr("Compiling…", "正在编译…"));
+  setBusy(true);
   button("source").disabled = button("download").disabled = true;
   function end(reason?: string) {
     clearTimeout(timer);
     if (worker !== job) return false;
     job = undefined;
-    message(reason);
+    setBusy(false);
+    if (reason) message(reason);
     button("source").disabled = button("download").disabled = !data && !!reason;
     if (reason) {
       examples.value = active?.name ?? "spin";
@@ -293,7 +303,10 @@ function load(input: Input, p: Precision) {
   worker.postMessage({ ...input, precision: p });
 }
 for (const mode of ["exact", "balanced"] as const)
-  button(mode).onclick = () => load(active ?? example("spin"), mode);
+  button(mode).onclick = () => {
+    if (!job && data && precision === mode) return;
+    load(active ?? example("spin"), mode);
+  };
 examples.onchange = () => {
   if (examples.value !== "custom") load(example(examples.value), precision);
 };

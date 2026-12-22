@@ -56,6 +56,36 @@ test("static playground compiles locally under a project subpath", async (t) => 
   assert.equal(await page.locator("#play").getAttribute("aria-label"), "Play");
   const requestCount = requests.length;
   await page.context().setOffline(true);
+  // Read synchronously after the click too: a fast worker can finish before
+  // the next animation frame, masking a one-frame layout jump in screenshots.
+  await page.click("#next");
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mode of ["exact", "balanced"]) {
+      const states = await page.evaluate(async (mode) => {
+        const state = () => ({
+          tops: [".stage", "#exact", "#download"].map(
+            (s) => document.querySelector(s)!.getBoundingClientRect().top,
+          ),
+          position: document.querySelector("#position")!.textContent,
+          feedback: document.querySelector<HTMLElement>("#feedback")!.hidden,
+        });
+        const samples = [state()];
+        document.getElementById(mode)!.click();
+        samples.push(state());
+        while (
+          document.querySelector<HTMLButtonElement>("#download")!.disabled
+        ) {
+          await new Promise(requestAnimationFrame);
+          samples.push(state());
+        }
+        return samples;
+      }, mode);
+      for (const state of states) assert.deepEqual(state, states[0]);
+      assert.equal(await page.getAttribute("#" + mode, "aria-pressed"), "true");
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   const compare = async (expected: unknown) => {
     const [d] = await Promise.all([
       page.waitForEvent("download"),

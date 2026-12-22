@@ -126,13 +126,28 @@
         <aside class="panel">
           <div class="row">
             <h2 data-zh="编译设置">Compiler</h2>
-            <span class="local" data-zh="本地运行">Local</span>
+            <span class="local" role="status">
+              <span id="local" data-zh="本地运行">Local</span>
+              <span id="busy" hidden data-zh="正在编译…">Compiling…</span>
+            </span>
           </div>
           <div class="switch">
             <button id="balanced">Balanced</button
             ><button id="exact">Exact</button>
           </div>
-          <p id="hint"></p>
+          <p id="hint">
+            <span
+              data-mode="balanced"
+              data-zh="允许有限舍入误差，优先缩小播放数据。"
+              >Allows bounded rounding for compact playback.</span
+            >
+            <span
+              data-mode="exact"
+              aria-hidden="true"
+              data-zh="保持导入时间线的数值采样精度。"
+              >Preserves exact numeric sampling of the imported timeline.</span
+            >
+          </p>
           <div class="row">
             <h3 data-zh="动画体积">Clip size</h3>
             <strong id="saving"></strong>

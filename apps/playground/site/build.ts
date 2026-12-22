@@ -1,11 +1,11 @@
+import { createHash } from "node:crypto";
 import { buildSync } from "esbuild";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 const out = "../../dist/site";
 mkdirSync(out, { recursive: true });
-for (const file of ["index.html", "style.css"])
-  copyFileSync("site/" + file, out + "/" + file);
+copyFileSync("site/style.css", out + "/style.css");
 copyFileSync("dist/bindings.html", out + "/bindings.html");
 const samples = Object.fromEntries(
   ["spin", "stat", "slide", "fade"].map((k) => [
@@ -40,3 +40,15 @@ buildSync({
     ),
   },
 });
+
+// Keep the HTML, layout and worker protocol together across Pages cache updates.
+const version = createHash("sha256");
+for (const asset of ["style.css", "app.js", "compile.js"])
+  version.update(readFileSync(out + "/" + asset));
+const rev = version.digest("hex").slice(0, 12);
+writeFileSync(
+  out + "/index.html",
+  readFileSync("site/index.html", "utf8")
+    .replace('href="style.css"', `href="style.css?v=${rev}"`)
+    .replace('src="app.js"', `src="app.js?v=${rev}"`),
+);
