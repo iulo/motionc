@@ -1,10 +1,14 @@
 # motionc
 
-[English](README.md) · [下载离线演示](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip) · [Figma 接入](docs/capture.zh-CN.md) · [安装技能](#让编程助手接入) · [命令手册](docs/reference.md)
+[English](README.md) · [在线体验](https://iulo.github.io/motionc/?lang=zh) · [下载离线演示](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip) · [Figma 接入](docs/capture.zh-CN.md) · [安装技能](#让编程助手接入) · [命令手册](docs/reference.md)
 
 **把 Figma Motion 或 CSS 关键帧用在你已经写好的组件上。** motionc 把动画编译成一个 JSON 文件。播放时，零依赖的运行时根据时间算出属性值，你把这些值写到网页元素或 Phaser 对象上。
 
 比如用户点一次「加入购物袋」，商品数量加一，袋子晃一下，数字弹起，「已添加」提示淡出。**加购由你的代码处理，动画可以单独重播。**
+
+[打开在线工作台](https://iulo.github.io/motionc/?lang=zh)，选择示例或拖入 Figma Motion 快照、Dev Mode JSON、motionc IR 或单段 CSS `@keyframes`。编译和对比均在浏览器本地运行，文件不会上传。选择 **Balanced** 或 **Exact**，拖动时间轴，再下载运行时 JSON。
+
+画面对比使用相同的 Canvas 绘制逻辑。自定义图层用编号图形代替原始素材。体积按去掉空白的 IR 和运行时 JSON 计算，采样耗时不含绘制。想看已有组件如何接入，可以直接[试用购物袋](https://iulo.github.io/motionc/bindings.html)。
 
 > **不用安装，先试一下**
 >

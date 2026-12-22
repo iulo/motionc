@@ -20,7 +20,9 @@
     "demo": "pnpm --filter @motionc/playground... run build",
     "bindings": "pnpm run check && pnpm --filter @motionc/playground run bindings",
     "references": "pnpm run check && pnpm --filter @motionc/playground run references",
-    "pack:all": "pnpm run check && node tools/pack.ts"
+    "pack:all": "pnpm run check && node tools/pack.ts",
+    "site": "pnpm run check && pnpm --filter @motionc/playground run site",
+    "test:site": "pnpm run site && pnpm --filter @motionc/playground exec node --test site/site.test.ts"
   },
   "devDependencies": {
     "@figma/plugin-typings": "1.143.0",

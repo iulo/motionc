@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 24 12 8m0 16 9-16m0 16 9-16' stroke='%2394f2d1' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <title>motionc — Motion playground</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="arrow" viewBox="0 0 24 24">
+          <path d="M5 19 19 5M6 5h13v13" />
+        </symbol>
+        <symbol id="down" viewBox="0 0 24 24">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+        </symbol>
+        <symbol id="diamond" viewBox="0 0 24 24">
+          <path d="m12 2 10 10-10 10L2 12zM12 7v10M7 12h10" />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <nav>
+        <a class="brand" href="./"
+          ><svg viewBox="0 0 34 30" aria-hidden="true">
+            <path d="m2 23 9-16m0 16 9-16m0 16 9-16" stroke-width="5.6" /></svg
+          >motionc</a
+        ><span id="ver"></span>
+        <a
+          class="docs"
+          href="https://github.com/iulo/motionc#readme"
+          data-zh="文档"
+          >Docs</a
+        >
+        <a href="https://github.com/iulo/motionc"
+          >GitHub <svg viewBox="0 0 24 24"><use href="#arrow" /></svg
+        ></a>
+        <button id="lang">中文</button>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <div>
+          <h1 data-zh="动画工作台">Motion playground</h1>
+          <p
+            data-zh="编译动画，逐帧对比，导出运行时 JSON。所有文件只在浏览器内处理。"
+          >
+            Compile, compare and export runtime JSON. Your files stay in this
+            browser.
+          </p>
+        </div>
+        <button id="import">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" /></svg
+          ><span data-zh="导入文件">Import file</span>
+        </button>
+        <input hidden type="file" id="file" accept=".json,.css" />
+      </section>
+      <div id="feedback" role="status" hidden></div>
+      <div class="workspace">
+        <section class="studio panel">
+          <div class="bar">
+            <svg class="accent"><use href="#diamond" /></svg>
+            <select id="sample" aria-label="Example / 示例">
+              <option value="spin" data-zh="旋转与缩放">
+                Spin &amp; scale
+              </option>
+              <option value="stat" data-zh="数字强调">Text emphasis</option>
+              <option value="slide" data-zh="水平移动">Horizontal slide</option>
+              <option value="fade" data-zh="延迟淡入">Delayed fade</option>
+            </select>
+            <span id="count"></span>
+            <button id="source" data-zh="下载源文件">Get source</button>
+          </div>
+          <div class="stage">
+            <div>
+              <span class="tag" data-zh="原始动画">Source</span
+              ><canvas width="480" height="400" id="a"></canvas>
+            </div>
+            <div>
+              <span class="tag compiled" data-zh="编译结果">Compiled</span
+              ><canvas width="480" height="400" id="b"></canvas>
+            </div>
+          </div>
+          <div class="transport">
+            <button id="play" aria-label="Play / pause"></button>
+            <button id="back" aria-label="Previous frame">
+              <svg viewBox="0 0 24 24">
+                <path d="M5 5v14m14-14L8 12l11 7Z" />
+              </svg>
+            </button>
+            <button id="next" aria-label="Next frame">
+              <svg viewBox="0 0 24 24">
+                <path d="M19 5v14M5 5l11 7-11 7Z" />
+              </svg>
+            </button>
+            <div class="seek">
+              <input
+                type="range"
+                id="time"
+                min="0"
+                step="any"
+                aria-label="Time / 时间"
+              />
+            </div>
+            <output id="position"></output>
+            <select id="speed" aria-label="Speed / 播放速度">
+              <option value=".25">0.25×</option>
+              <option value=".5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+        </section>
+        <aside class="panel">
+          <div class="row">
+            <h2 data-zh="编译设置">Compiler</h2>
+            <span class="local" data-zh="本地运行">Local</span>
+          </div>
+          <div class="switch">
+            <button id="balanced">Balanced</button
+            ><button id="exact">Exact</button>
+          </div>
+          <p id="hint"></p>
+          <div class="row">
+            <h3 data-zh="动画体积">Clip size</h3>
+            <strong id="saving"></strong>
+          </div>
+          <div class="sizes">
+            <div class="row">
+              <span data-zh="源数据 IR">Source IR</span><b id="irSize"></b>
+            </div>
+            <div class="track"><div id="irBar"></div></div>
+            <div class="row">
+              <span data-zh="运行时 JSON">Runtime JSON</span
+              ><b id="outSize"></b>
+            </div>
+            <div class="track"><div id="outBar"></div></div>
+            <div class="row"><span>gzip</span><b id="gzip"></b></div>
+          </div>
+          <button id="download" class="primary" disabled>
+            <svg viewBox="0 0 24 24"><use href="#down" /></svg
+            ><span data-zh="下载 JSON">Download JSON</span>
+          </button>
+        </aside>
+      </div>
+      <div class="note">
+        <span id="origin"></span
+        ><a
+          id="credit"
+          href="https://github.com/iulo/motionc/tree/main/examples/figma"
+          data-zh="查看示例来源"
+          >Example credits</a
+        >
+      </div>
+      <section class="panel inspect">
+        <div class="tabs">
+          <button data-view="compare" data-zh="画面对比">Fidelity</button>
+          <button data-view="perf" data-zh="性能测试">Performance</button>
+          <button data-view="code" data-zh="组件绑定">Integration</button>
+          <button data-view="json">JSON</button>
+        </div>
+        <div id="compare" class="view">
+          <div class="row">
+            <div>
+              <h2 data-zh="像素对比">Pixel comparison</h2>
+              <p
+                data-zh="按 60 fps 抽样，长动画等距抽取 121 帧。使用同一套 Canvas 代码绘制 IR 和编译结果。"
+              >
+                Up to 121 frames at 60 fps or evenly spaced. Same Canvas
+                renderer for IR and runtime, not Figma screenshots.
+              </p>
+            </div>
+            <button id="scan" data-zh="对比帧">Compare frames</button>
+          </div>
+          <div id="report" role="status"></div>
+        </div>
+        <div id="perf" class="view" hidden>
+          <div class="row">
+            <div>
+              <h2 data-zh="采样耗时">Sampling time</h2>
+              <p
+                data-zh="本机预热后交替测 7 轮，取每次采样耗时中位数。仅计算属性，不含绘制或应用总帧率。"
+              >
+                Median time per sample over 7 alternating rounds after warmup.
+                Excludes drawing and app frame rate.
+              </p>
+            </div>
+            <button id="bench" data-zh="开始测试">Benchmark</button>
+          </div>
+          <div id="result" role="status"></div>
+          <p id="overhead"></p>
+        </div>
+        <div id="code" class="view" hidden>
+          <div class="row">
+            <h2 data-zh="绑定已有组件">Bind existing components</h2>
+            <a href="bindings.html" data-zh="体验购物袋交互 ↗"
+              >Try the shopping bag ↗</a
+            >
+          </div>
+          <p
+            data-zh="安装运行时，将下载的 JSON 放在网页旁边。按顺序传入已有元素或精灵。"
+          >
+            Install the runtime and put the JSON beside your page. Supply your
+            elements or sprites in layer order.
+          </p>
+          <div class="row">
+            <select id="target" aria-label="Target">
+              <option>DOM</option>
+              <option>Phaser</option>
+              <option>AI Skills</option></select
+            ><button id="copy" data-zh="复制">Copy</button>
+          </div>
+          <div id="binding">
+            <div class="bound"><span id="object">M</span></div>
+            <div>
+              <h3 id="adapter"></h3>
+              <output id="properties"></output>
+            </div>
+          </div>
+          <pre id="snippet"></pre>
+        </div>
+        <div id="json" class="view" hidden>
+          <h2 data-zh="运行时 JSON">Runtime JSON</h2>
+          <pre id="output"></pre>
+        </div>
+      </section>
+      <footer>
+        <span
+          data-zh="拖入 Figma Motion 快照、Dev Mode JSON、motionc IR 或单段 CSS @keyframes，最大 2 MiB。"
+          >Drop a Figma Motion snapshot, Dev Mode JSON, motionc IR or one CSS
+          @keyframes rule. Max 2 MiB.</span
+        ><a
+          class="docs"
+          href="https://github.com/iulo/motionc#readme"
+          data-zh="接入指南 ↗"
+          >Get started ↗</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

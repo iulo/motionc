@@ -1,6 +1,6 @@
 # motionc
 
-[简体中文](README.zh-CN.md) · [Try the offline demo](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip) · [Figma guide](docs/capture.md) · [Assistant skills](#with-a-coding-assistant) · [CLI reference](docs/reference.md)
+[简体中文](README.zh-CN.md) · [Open playground](https://iulo.github.io/motionc/?lang=en) · [Try the offline demo](https://github.com/iulo/motionc/releases/latest/download/motionc-playground.zip) · [Figma guide](docs/capture.md) · [Assistant skills](#with-a-coding-assistant) · [CLI reference](docs/reference.md)
 
 **Play Figma Motion or CSS keyframes on UI you already built.** Compile the
 animation to a JSON file, then use a small, dependency-free player to update
@@ -10,6 +10,10 @@ Imagine an **Add to bag** button. A click adds one item. The bag tilts, the
 count pops and a confirmation fades out. You can replay the entire animation
 without adding another item. Your code owns the cart. motionc supplies the
 rotation, scale and opacity at each point in time.
+
+[Open the playground](https://iulo.github.io/motionc/?lang=en) and pick an example or drop a Figma Motion snapshot, Dev Mode JSON, motionc IR or a single CSS `@keyframes` rule. Compilation and comparison run locally in your browser. Files stay on your device. Choose **Balanced** or **Exact**, scrub the timeline and download the runtime JSON.
+
+Both previews use the same Canvas renderer, with numbered shapes for imported layers. Sizes compare minified IR and runtime JSON. Sampling times exclude drawing. [Try binding an existing shopping bag](https://iulo.github.io/motionc/bindings.html).
 
 > **See it without installing anything**
 >

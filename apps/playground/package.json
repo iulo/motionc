@@ -12,7 +12,8 @@
     "bindings": "node bindings.ts",
     "references": "node references/build.ts",
     "verify": "node references/check.ts",
-    "test": "node --test *.test.ts"
+    "test": "node --test *.test.ts",
+    "site": "node bindings.ts && node site/build.ts"
   },
   "dependencies": {
     "@motionc/figma": "workspace:*",
