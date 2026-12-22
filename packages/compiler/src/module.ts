@@ -1,3 +1,4 @@
+import type { NumericTrack } from "@motionc/runtime/phaser";
 import { deflateSync, strToU8 } from "fflate";
 import { parseIR, type IR } from "./ir.js";
 
@@ -87,7 +88,91 @@ export function emitTrackList(
   return emit({ list: Object.fromEntries(tracks.entries()) }, layout, true);
 }
 
-function emit(table: TrackTable, layout: TrackLayout, list: boolean): string {
+/** Emit playback-only rows for createTrackBatch. Validate before trimming
+ * so a malformed key in a constant run cannot disappear unnoticed. */
+function planBatch(tracks: readonly NumericTrack[]) {
+  if (!Array.isArray(tracks)) throw Error("expected a track list");
+  const rows = Array.from(tracks, (keys: NumericTrack) => {
+    if (!Array.isArray(keys) || !keys.length)
+      throw Error("expected a nonempty track");
+    let previous = 0;
+    for (const key of keys) {
+      checkKey(key, previous);
+      const ease = key[2];
+      if (
+        ease !== undefined &&
+        !(typeof ease === "string"
+          ? ["hold", "in", "out", "inOut"].includes(ease)
+          : ease.length === 4 &&
+            ease[0] >= 0 &&
+            ease[0] <= 1 &&
+            ease[2] >= 0 &&
+            ease[2] <= 1)
+      )
+        throw Error("invalid numeric track easing");
+      previous = key[0];
+    }
+    let left = 0,
+      right = keys.length - 1;
+    const first = keys[0][1],
+      last = keys[right][1];
+    while (left < right && Object.is(keys[left + 1][1], first)) left++;
+    while (right > left && Object.is(keys[right - 1][1], last)) right--;
+    return keys.slice(left, right + 1);
+  });
+  const order = rows
+    .map((_, id) => id)
+    .sort((a, b) => rows[a][0][0] - rows[b][0][0]);
+  return { rows, order };
+}
+
+function batchSource(rows: readonly HostTrack[], order?: readonly number[]) {
+  return (
+    emit(
+      { list: Object.fromEntries(rows.entries()) },
+      "keys",
+      true,
+      "const rows=",
+    ) +
+    (order
+      ? "export default {rows,order:" + literal(order) + "};\n"
+      : "export default {rows};\n")
+  );
+}
+
+/** Preserve the caller's positional output order. */
+export function emitTrackBatch(tracks: readonly NumericTrack[]): string {
+  const { rows, order } = planBatch(tracks);
+  return batchSource(rows, order);
+}
+
+/** For build plugins that can rewrite each output reference. Keep indices
+ * in the build process and ship only the generated module and bound slots. */
+export function compileTrackBatch(tracks: readonly NumericTrack[]) {
+  const { rows, order } = planBatch(tracks);
+  const sorted: HostTrack[] = [],
+    indices: number[] = new Array(rows.length);
+  const slots = new Map<string, number>();
+  for (const id of order) {
+    // literal preserves signed zero, unlike JSON.stringify.
+    const key = literal(rows[id]);
+    let slot = slots.get(key);
+    if (slot === undefined) {
+      slot = sorted.length;
+      sorted.push(rows[id]);
+      slots.set(key, slot);
+    }
+    indices[id] = slot;
+  }
+  return { source: batchSource(sorted), indices };
+}
+
+function emit(
+  table: TrackTable,
+  layout: TrackLayout,
+  list: boolean,
+  prefix = "export default ",
+): string {
   if (layout !== "keys" && layout !== "indexed")
     throw Error("unknown track layout");
   const indexed = layout === "indexed";
@@ -187,7 +272,7 @@ function emit(table: TrackTable, layout: TrackLayout, list: boolean): string {
     return (
       (packed ? decoder(pool, radix, indexed) : "") +
       shared.join("") +
-      "export default " +
+      prefix +
       body +
       ";\n"
     );
@@ -203,7 +288,7 @@ function emit(table: TrackTable, layout: TrackLayout, list: boolean): string {
   const values = rows.map(({ keys }) => keys.map((key) => key[1]));
   // A repeated row is just the position of its first appearance. Avoid
   // emitting a separate index for every row when repeats are sparse.
-  const init = `export default (()=>{const c=${literal(pool)},a=${literal(clocks)};let h=0;`;
+  const init = `${prefix}(()=>{const c=${literal(pool)},a=${literal(clocks)};let h=0;`;
   function columns(scaled: boolean) {
     const data = scaled ? values.map(integerRow) : values;
     const value = scaled ? "y[i]/y[0]" : "y[i]";

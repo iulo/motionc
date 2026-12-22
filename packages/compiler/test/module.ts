@@ -1,3 +1,8 @@
+import {
+  createTrackBatch,
+  sampleTrack,
+  type NumericTrack,
+} from "@motionc/runtime/phaser";
 import type { IR, HostCurve, HostTrack, TrackTable } from "@motionc/compiler";
 import type { IndexedTrack, Prop } from "@motionc/runtime";
 import test from "node:test";
@@ -5,6 +10,8 @@ import assert from "node:assert/strict";
 import {
   emitTrackModule,
   emitTrackList,
+  emitTrackBatch,
+  compileTrackBatch,
   buildTrackModule,
   sample,
 } from "@motionc/compiler";
@@ -193,4 +200,158 @@ test("split clocks preserve shared rows, wide easing indices and exact decimal v
       assert.deepEqual((await evaluate(fallback)).default, mixed);
     }
   }
+});
+
+test("compiled batches trim only constant edges and preserve playback order", async () => {
+  const rows: NumericTrack[] = [
+    [
+      [0, 4],
+      [10, 4, "out"],
+      [15, 9],
+      [20, 9],
+    ],
+    [
+      [2, 1],
+      [2, 3],
+      [3, 5, "hold"],
+      [5, 4],
+    ],
+    [
+      [1, -0],
+      [2, 0],
+      [3, -0],
+    ],
+    [
+      [1, 5],
+      [2, 5],
+      [4, 5],
+    ],
+    [
+      [0, 2],
+      [0, 2, [0.2, 1.4, 0.8, -1]],
+      [1, 4],
+    ],
+    [
+      [0.25, 2],
+      [0.5, 4],
+    ],
+  ];
+  rows.push(rows[0]);
+  const source = emitTrackBatch(rows);
+  const { default: plan } = await evaluate(source);
+  assert.deepEqual(plan.rows[0], rows[0].slice(1, 3));
+  assert.deepEqual(plan.order, [4, 5, 2, 1, 3, 0, 6]);
+  const read = createTrackBatch(plan);
+  for (const t of [
+    0,
+    1,
+    2,
+    3,
+    4,
+    9,
+    10,
+    12,
+    15,
+    21,
+    0.3,
+    Infinity,
+    -Infinity,
+    NaN,
+    0,
+    5,
+  ]) {
+    assert.deepEqual(
+      [...read(t)],
+      rows.map((keys) => sampleTrack(keys, t)),
+    );
+  }
+  assert.deepEqual(
+    createTrackBatch((await evaluate(emitTrackBatch([]))).default)(0),
+    [],
+  );
+  assert.throws(() => emitTrackBatch([[]]));
+  assert.throws(() =>
+    emitTrackBatch([
+      [
+        [3, 1],
+        [2, 1],
+        [5, 1],
+      ],
+    ]),
+  );
+  assert.throws(() =>
+    emitTrackBatch([
+      [
+        [0, 2, [2, 0, 0, 1]],
+        [1, 2],
+      ],
+    ]),
+  );
+  assert.throws(() =>
+    emitTrackBatch([
+      [
+        [0, 2, "unsupported" as never],
+        [1, 2],
+      ],
+    ]),
+  );
+});
+
+test("build-time indices map original bindings to sorted shared output slots", async () => {
+  const tracks: NumericTrack[] = [
+    [
+      [0, 2],
+      [8, 2, "out"],
+      [12, 6],
+      [14, 6],
+    ],
+    [
+      [1, 0],
+      [1, 4],
+      [4, 9],
+    ],
+    [
+      [8, 2, "out"],
+      [12, 6],
+    ],
+    [[0, -0]],
+    [[0, 0]],
+    [
+      [1, 0],
+      [1, 4],
+      [4, 9],
+    ],
+    [
+      [8, 2, "in"],
+      [12, 6],
+    ],
+  ];
+  const { source, indices } = compileTrackBatch(tracks);
+  const { default: batch } = await evaluate(source);
+  assert.deepEqual(Object.keys(batch), ["rows"]);
+  assert.deepEqual(indices, [3, 2, 3, 0, 1, 2, 4]);
+  assert.equal(batch.rows.length, 5);
+  assert.deepEqual(compileTrackBatch(tracks), { source, indices });
+  const read = createTrackBatch(batch);
+  for (const t of [-1, 0, 1, 1.5, 4, 8, 8.5, 10, 12, 15, 2, NaN]) {
+    const values = read(t);
+    assert.deepEqual(
+      indices.map((i) => values[i]),
+      tracks.map((row) => sampleTrack(row, t)),
+    );
+  }
+  const empty = compileTrackBatch([]);
+  assert.deepEqual(empty.indices, []);
+  assert.deepEqual(
+    createTrackBatch((await evaluate(empty.source)).default)(0),
+    [],
+  );
+  assert.throws(() =>
+    compileTrackBatch([
+      [
+        [1, 3],
+        [0, 3],
+      ],
+    ]),
+  );
 });

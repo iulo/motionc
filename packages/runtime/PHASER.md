@@ -85,3 +85,122 @@ function update(elapsed) {
   at the computed position and crops in source pixels. Use positive sizes
   and unrotated images for a fixed rectangular reveal. Keep the frame stable.
   Call draw(undefined, alpha) for the rest pose (hidden by default).
+
+### Repeated playback
+
+For stable key arrays, call `prepareTrack` once per numeric track or
+`prepareTracks` once per transform. Reuse the result across frames.
+
+```js
+import { prepareTrack, prepareTracks, samplePreparedTrack, applyTracks, bindImageTracks } from "@motionc/runtime/phaser";
+
+const progress = prepareTrack([[0, 0], [250, 1, "hold"], [400, 1]]);
+const pose = prepareTracks({ x: [[0, 0, "out"], [250, 16]] });
+const draw = bindImageTracks(icon, pose);
+function update(elapsed) {
+  const opacity = samplePreparedTrack(progress, elapsed, 1);
+  applyTracks(label, pose, elapsed, 32, 24, 1, opacity);
+  draw(elapsed);
+}
+```
+
+Each prepared track retains the original keys and a cursor for the current
+segment. Seeks, reverse playback and loops recheck the interval. Preparation
+preserves the original timestamps, tie rules and easing precision. An empty
+track prepares to `undefined`, so `samplePreparedTrack` still uses its fallback.
+
+Keep the keys and curve controls unchanged while using a cursor. Prepare
+again after edits, or pass ordinary arrays directly for live editing.
+Use the original arrays for indexing, mapping and serialization.
+The player updates the prepared cursor in place. Keep it outside frozen
+application state. The original keys can be frozen.
+
+### Sampling a batch on one clock
+
+When many channels share a clock and the caller consumes all their values,
+prepare one batch per clock. Keep sparse or independently timed reads on
+`sampleTrack` or `samplePreparedTrack`.
+
+```js
+import { createTrackBatch } from "@motionc/runtime/phaser";
+
+// Build once from stable key arrays in the order expected by the writer.
+const read = createTrackBatch(layers.map(layer => layer.alphaKeys), 1);
+function update(elapsed) {
+  const alpha = read(elapsed);
+  for (let i = 0; i < layers.length; i++) layers[i].image.setAlpha(alpha[i]);
+}
+```
+
+An empty row uses the second argument (default 0). Each call reuses the
+same output buffer. Read it before the next call, leave its contents untouched
+and use `slice()` only when retaining a snapshot. Rebuild after editing keys.
+The batch tracks active intervals during forward playback. Backward seeks
+rebuild the active set. For frequent random seeks, benchmark individual
+prepared tracks as well. Batch setup sorts the rows and keeps a cursor per
+changing row plus a reusable output array. Keep setup outside the frame loop.
+
+### Precompute batch order at build time
+
+For a large, fixed batch, the compiler can remove constant leading and trailing
+segments and sort the activation order before shipping. Build the module once.
+
+```js
+import { writeFileSync } from "node:fs";
+import { emitTrackBatch } from "@motionc/compiler";
+
+writeFileSync("alpha.mjs", emitTrackBatch(layers.map(layer => layer.alphaKeys)));
+```
+
+At runtime, pass the generated default export directly to the same player.
+
+```js
+import { createTrackBatch } from "@motionc/runtime/phaser";
+import batch from "./alpha.mjs";
+
+const read = createTrackBatch(batch);
+```
+
+This option trades an extra list of indices for lower setup cost. Compare
+compressed size with ordinary keys in your bundle. Each row must be nonempty.
+Keep the original clip duration separately, including any final hold. Treat the
+generated module as read-only playback data. Use the source keys for editing,
+indexing or inspecting the original timestamps.
+
+### Remap output slots in a build plugin
+
+When your plugin generates every binding, `compileTrackBatch` can move the
+activation order into the row layout itself. Identical trimmed tracks share
+one slot. Use `indices[originalIndex]` while generating the references in your
+existing bindings. Keep the indices array in the build process.
+
+```js
+import { compileTrackBatch } from "@motionc/compiler";
+import { writeFileSync } from "node:fs";
+
+const { source, indices } = compileTrackBatch(layers.map(layer => layer.alphaKeys));
+writeFileSync("alpha.mjs", source);
+const bindings = layers.map(({ id }, i) => ({ id, alphaSlot: indices[i] }));
+writeFileSync("bindings.mjs", "export default " + JSON.stringify(bindings));
+```
+
+At runtime, sample once and use the bound slots. The result can be shorter
+than the list of layers. Always regenerate the bindings and batch together.
+
+```js
+import { createTrackBatch } from "@motionc/runtime/phaser";
+import batch from "./alpha.mjs";
+import bindings from "./bindings.mjs";
+
+const read = createTrackBatch(batch);
+function update(elapsed) {
+  const values = read(elapsed);
+  for (const { id, alphaSlot } of bindings) {
+    images.get(id).setAlpha(values[alphaSlot]);
+  }
+}
+```
+
+Use `emitTrackBatch` if any consumer still reads by original position.
+Measure the size of the batch and its bindings together. A separate mapping
+shipped alongside positional consumers can cancel the savings.

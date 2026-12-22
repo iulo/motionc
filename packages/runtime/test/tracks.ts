@@ -4,6 +4,10 @@ import {
   applyPose,
   applyTracks,
   bindImageTracks,
+  createTrackBatch,
+  prepareTrack,
+  prepareTracks,
+  samplePreparedTrack,
   sampleTrack,
   trackEase,
 } from "../dist/phaser.js";
@@ -146,4 +150,217 @@ test("image crop uses source pixels and recovers from an empty intersection", ()
   draw(0);
   assert.equal(n.visible, true);
   assert.deepEqual(n.crop, [40, 20, 60, 60]);
+});
+
+test("live keys reflect edits and preserve signed zero and boundary values", () => {
+  const keys: [number, number][] = [
+    [0, -0],
+    [0, 2],
+    [2, 4],
+  ];
+  assert.equal(sampleTrack(keys, -1), -0);
+  assert.equal(sampleTrack(keys, 0), 2);
+  assert.equal(sampleTrack(keys, 1), 3);
+  keys[1][1] = 6;
+  assert.equal(sampleTrack(keys, 1), 5);
+  keys.push([2, 8]);
+  assert.equal(sampleTrack(keys, 2), 8);
+  assert.equal(sampleTrack(keys, NaN), 8);
+  assert.equal(sampleTrack(Object.freeze(keys), 1), 5);
+});
+
+test("prepared tracks handle tied keys, constant runs and independent clocks", () => {
+  const cases: import("../dist/phaser.js").NumericTrack[] = [
+    [],
+    [[1, -0]],
+    [
+      [1, 0],
+      [2, -0],
+      [3, 0],
+    ],
+    [
+      [0, 5],
+      [1, 5],
+      [1, 7],
+      [2, 7],
+      [3, 7],
+    ],
+    [
+      [-5, 3],
+      [-4, 3, "out"],
+      [-2, 5, "hold"],
+      [0, 8],
+      [0, 3, "inOut"],
+      [2, 5, [0.1, 1.2, 0.9, -1]],
+      [4, 1],
+      [6, 1],
+    ],
+    [
+      [2, 1],
+      [2, 5],
+      [2, 9],
+    ],
+  ];
+  for (const keys of cases) {
+    const read = prepareTrack(Object.freeze(keys));
+    for (const t of [
+      -Infinity,
+      -4,
+      -3,
+      -2,
+      0,
+      0.25,
+      1,
+      1.25,
+      2,
+      3,
+      5,
+      9,
+      NaN,
+      Infinity,
+      1,
+      0,
+      -1,
+      3,
+      -3,
+      4,
+      1,
+    ]) {
+      const expected = sampleTrack(keys, t, 17);
+      assert.equal(samplePreparedTrack(read, t, 17), expected);
+    }
+  }
+});
+
+test("prepared transforms preserve visibility, crop and rest across seeks", () => {
+  const raw: import("../dist/phaser.js").TransformTracks = {
+    alpha: [
+      [0, 0],
+      [2, 1],
+    ],
+    x: [
+      [0, 0, "out"],
+      [4, 8],
+    ],
+    y: [
+      [1, 1],
+      [2, -2],
+    ],
+    rotation: [
+      [0, 0],
+      [4, 0.25],
+    ],
+    scale: [
+      [0, 1],
+      [2, 2],
+    ],
+    scaleX: [],
+    scaleY: [[1, 1.5]],
+  };
+  const ready = prepareTracks(raw);
+  const a = target(),
+    b = target(),
+    opts = { clip: { x: 0, y: 0, width: 46, height: 32 } };
+  const left = bindImageTracks(a, raw, opts),
+    right = bindImageTracks(b, ready, opts);
+  const values = (n: ReturnType<typeof target>) =>
+    Object.values(n).filter((v) => typeof v !== "function");
+  for (const t of [0, 1, 3, 2, 4, 1, 0, undefined]) {
+    if (t !== undefined) {
+      applyTracks(a, raw, t, 10, 20, 2, 0.6, [3, 4]);
+      applyTracks(b, ready, t, 10, 20, 2, 0.6, [3, 4]);
+      assert.deepEqual(values(a), values(b));
+    }
+    left(t, 0.3);
+    right(t, 0.3);
+    assert.deepEqual(values(a), values(b));
+  }
+});
+
+test("batch sampling keeps output order across activation, ties and reverse seeks", () => {
+  const rows: import("../dist/phaser.js").NumericTrack[] = [
+    [
+      [4, 1],
+      [5, 1],
+      [8, 2, "hold"],
+      [10, 5],
+      [10, 1],
+      [11, 1],
+    ],
+    [
+      [2, 3, "out"],
+      [4, 2],
+      [6, 8],
+    ],
+    [],
+    [[0, -0]],
+    [
+      [4, 7],
+      [4, -0],
+    ],
+    [
+      [-3, 2, [0.1, -2, 0.4, 1.5]],
+      [5, 6],
+      [8, 4],
+    ],
+    [
+      [0, -0],
+      [1, 0],
+      [2, -0],
+    ],
+    [
+      [2, 3],
+      [2, 4],
+      [2, 3],
+    ],
+    [
+      [0, 3],
+      [2, 3],
+      [2, 9],
+      [6, 9],
+    ],
+  ];
+  rows.push(rows[1]);
+  const batch = createTrackBatch(rows, 17),
+    independent = createTrackBatch(rows, 17);
+  const buffer = batch(5);
+  assert.notEqual(buffer, independent(5));
+  for (const t of [
+    5,
+    5,
+    5.5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    Infinity,
+    0,
+    -Infinity,
+    4,
+    8,
+    4,
+    -1,
+    NaN,
+    7,
+    1,
+    2,
+    2.1,
+    12,
+    0,
+    1,
+    2,
+  ]) {
+    assert.equal(batch(t), buffer);
+    assert.deepEqual(
+      [...buffer],
+      rows.map((row) => sampleTrack(row, t, 17)),
+    );
+    assert.deepEqual(
+      [...independent(5)],
+      rows.map((row) => sampleTrack(row, 5, 17)),
+    );
+  }
+  assert.equal(createTrackBatch([])(1).length, 0);
 });
