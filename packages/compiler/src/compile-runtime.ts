@@ -12,6 +12,7 @@ import { shareTracks } from "./optimize.js";
 import { verifyExact } from "./verify.js";
 import { deflateSync, strToU8 } from "fflate";
 import { projections } from "./precision.js";
+import { LOOP, BALANCED, validRuntimeFlags } from "@motionc/runtime";
 import type { Precision, RuntimeClip, RuntimeLayer } from "@motionc/runtime";
 
 function pool<T>() {
@@ -77,7 +78,7 @@ export function buildRuntime(
 
 // Score playback data only: marker names and events cannot change precision.
 function playbackBytes(clip: RuntimeClip) {
-  return strToU8(JSON.stringify(clip.slice(0, 8)));
+  return strToU8(JSON.stringify(clip.slice(0, 9)));
 }
 // The gzip wrapper is fixed length. Pin a portable DEFLATE implementation
 // to keep compilation and verification deterministic across hosts.
@@ -113,7 +114,7 @@ function encode(ir: IR, balanced: boolean): RuntimeClip {
     values = pool<number[]>(),
     easings = pool<number[]>(),
     curves = pool<Key[2]>();
-  const tracks: RuntimeClip[3] = ir.tracks.map((keys) => [
+  const tracks: RuntimeClip[4] = ir.tracks.map((keys) => [
     times.add(keys.map((k) => k[0])),
     values.add(keys.map((k) => k[1])),
     easings.add(keys.map((k) => curves.add(k[2]))),
@@ -145,7 +146,8 @@ function encode(ir: IR, balanced: boolean): RuntimeClip {
   );
   const clip: RuntimeClip = [
     "mc",
-    ir.loop ? -ir.duration : ir.duration,
+    ir.duration,
+    (ir.loop ? LOOP : 0) | (balanced ? BALANCED : 0),
     layers,
     tracks,
     times.data,
@@ -153,9 +155,8 @@ function encode(ir: IR, balanced: boolean): RuntimeClip {
     easings.data,
     curves.data,
   ];
-  if (balanced || ir.events.length || ir.markers) {
-    clip[8] = {
-      ...(balanced && { p: "b" as const }),
+  if (ir.events.length || ir.markers) {
+    clip[9] = {
       ...(ir.events.length && { e: ir.events }),
       ...(ir.markers && { m: ir.markers }),
     };
@@ -167,7 +168,8 @@ const index = z.int().nonnegative();
 const column = z.array(z.number()).min(1);
 const schema = z.tuple([
   z.literal("mc"),
-  z.number().refine((d) => d !== 0),
+  z.number().positive(),
+  index.refine(validRuntimeFlags),
   z.array(
     z.tuple(
       [
@@ -187,20 +189,19 @@ const schema = z.tuple([
   z.array(curve),
   z
     .strictObject({
-      p: z.literal("b").optional(),
       e: z
         .array(z.strictObject({ name: z.string(), time: z.number() }))
         .min(1)
         .optional(),
       m: markerMap.optional(),
     })
-    .refine((meta) => !!(meta.p || meta.e || meta.m))
+    .refine((meta) => !!(meta.e || meta.m))
     .optional(),
 ]);
 
 // Offline only. Validate the wire format before checking timeline semantics.
 export function expandRuntime(input: unknown): IR {
-  const [, d, rows, refs, times, values, easings, curves, metadata] =
+  const [, d, flags, rows, refs, times, values, easings, curves, metadata] =
     schema.parse(input);
   const { e: events = [], m: markers } = metadata ?? {};
   for (const row of easings)
@@ -230,8 +231,8 @@ export function expandRuntime(input: unknown): IR {
   });
   return parseIR({
     version: 1,
-    duration: Math.abs(d),
-    loop: d < 0,
+    duration: d,
+    loop: !!(flags & LOOP),
     boundary: "hold",
     events,
     ...(markers && { markers }),

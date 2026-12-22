@@ -8,7 +8,7 @@ export function preview(
   info: HTMLElement,
 ) {
   const targets: Record<string, PhaserTarget> = Object.create(null);
-  for (const [id] of clip[2])
+  for (const [id] of clip[3])
     targets[id] = {
       x: 0,
       y: 0,
@@ -21,11 +21,11 @@ export function preview(
       },
     };
   const phaser = bindPhaser(clip, targets);
-  const first = clip[2][0][0];
+  const first = clip[3][0][0];
   const dom = bindSampler(
     clip,
     Object.fromEntries(
-      clip[2].map(([id]) => [
+      clip[3].map(([id]) => [
         id,
         ({
           x = 0,

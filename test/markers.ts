@@ -88,13 +88,13 @@ for (const precision of ["exact", "balanced"] as const)
     delete noTags.requiredMarkers;
     noTags.tracks = ir.tracks;
     const plain = buildRuntime(noTags, { precision });
-    assert.equal(plain[8]?.m, undefined);
+    assert.equal(plain[9]?.m, undefined);
     const a = createSampler(plain),
       b = createSampler(clip);
     for (const t of [0, 50, 120, 170, 390, 480, 0])
       assert.deepEqual(a(t), b(t));
     assert.throws(() =>
-      expandRuntime([...clip.slice(0, 8), { m: { x: "wrong" } }]),
+      expandRuntime([...clip.slice(0, 9), { m: { x: "wrong" } }]),
     );
   });
 test("CLI supports markers throughout the IR pipeline", async (t) => {
@@ -128,7 +128,7 @@ test("CLI supports markers throughout the IR pipeline", async (t) => {
   );
   assert.ok(JSON.parse(run(0, "verify", path, file)).ok);
   const clip = JSON.parse(readFileSync(file, "utf8"));
-  clip[8].m.originX++;
+  clip[9].m.originX++;
   writeFileSync(file, JSON.stringify(clip));
   assert.equal(JSON.parse(run(3, "verify", path, file)).mismatch, "markers");
   const pack = join(dir, "pack");
@@ -214,7 +214,7 @@ test("runtime and offline reader reject incomplete marker layouts", () => {
     { e: [], p: "?" },
   ]) {
     const broken = structuredClone(clip);
-    broken[8] = value;
+    broken[9] = value;
     assert.throws(() => clipInfo(broken));
     assert.throws(() => expandRuntime(broken));
   }

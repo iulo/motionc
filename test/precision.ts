@@ -83,7 +83,7 @@ test("balanced projects shared columns once and retains bindings, cues, ties and
   assert.equal(clipInfo(exact).precision, "exact");
   assert.ok(verifyExact(ir, expandRuntime(exact)).ok);
   assert.throws(() => buildRuntime(ir, { precision: "fast" as never }));
-  Reflect.set(clip, 8, { p: "?" });
+  Reflect.set(clip, 2, { p: "?" });
   assert.throws(() => expandRuntime(clip));
   assert.throws(() => createSampler(clip));
 });
@@ -173,7 +173,7 @@ test("shortening a value cannot break a smaller shared column", () => {
     ],
   });
   const clip = buildRuntime(source);
-  assert.equal(clip[5].length, 1);
+  assert.equal(clip[6].length, 1);
   assert.ok(verifyExact(source, expandRuntime(clip)).ok);
 });
 
@@ -196,4 +196,54 @@ test("balanced selects smaller wire data and still detects altered values", () =
   altered.tracks[0][0][1] += 0.001;
   assert.equal(verifyBalanced(source, altered).ok, false);
   compare(source);
+});
+
+test("flags preserve fractional duration and equal-size precision tags", () => {
+  for (const loop of [false, true]) {
+    const source = parseIR({
+      ...ir,
+      duration: 100.125,
+      loop,
+      events: [],
+      tracks: ir.tracks.map((keys) =>
+        keys.map(([t, v, c]) => [t, Math.round(v), c]),
+      ),
+    });
+    const sizes = [];
+    for (const precision of ["exact", "balanced"] as const) {
+      const clip = buildRuntime(source, { precision });
+      assert.equal(clip.length, 9);
+      assert.equal(clip[2], Number(loop) + (precision === "balanced" ? 2 : 0));
+      assert.equal(clip[1], source.duration);
+      assert.equal(clipInfo(clip).precision, precision);
+      assert.equal(clipInfo(clip).loop, loop);
+      assert.equal(expandRuntime(clip).loop, loop);
+      sizes.push(JSON.stringify(clip).length);
+    }
+    assert.equal(sizes[0], sizes[1]);
+  }
+});
+
+test("runtime and compiler reject legacy clips, invalid durations and unknown flags", () => {
+  const clip = buildRuntime(ir);
+  for (const [index, value] of [
+    [1, -100],
+    [1, 0],
+    [1, Infinity],
+    [2, 4],
+    [2, 2 ** 32],
+    [2, -1],
+    [2, 1.25],
+    [2, "1"],
+    [2, undefined],
+    [2, { p: "b" }],
+    [9, { p: "b", e: ir.events }],
+  ] as const) {
+    const broken = structuredClone(clip);
+    Reflect.set(broken, index, value);
+    assert.throws(() => expandRuntime(broken));
+    assert.throws(() => createSampler(broken));
+    assert.throws(() => createTrackReader(broken, 0));
+    assert.throws(() => clipInfo(broken));
+  }
 });

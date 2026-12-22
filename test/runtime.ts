@@ -78,12 +78,12 @@ test("runtime shares columns independently and keeps every cue, key, alias and c
     buildRuntime(expandRuntime(clip), { precision: "exact" }),
     clip,
   );
-  assert.equal(clip[3].length, 6);
-  assert.equal(clip[3][0][0], clip[3][1][0]);
-  assert.equal(clip[3][0][2], clip[3][1][2]);
-  assert.equal(clip[3][2][1], clip[3][3][1]);
-  assert.equal(clip[3][2][1], clip[3][5][1]);
-  assert.deepEqual(clip[8].e, source.events);
+  assert.equal(clip[4].length, 6);
+  assert.equal(clip[4][0][0], clip[4][1][0]);
+  assert.equal(clip[4][0][2], clip[4][1][2]);
+  assert.equal(clip[4][2][1], clip[4][3][1]);
+  assert.equal(clip[4][2][1], clip[4][5][1]);
+  assert.deepEqual(clip[9].e, source.events);
 });
 
 test("direct samples match IR for negative seeks, wraps, ties, holds, steps and Bézier overshoot", () => {
@@ -195,22 +195,22 @@ test("Bézier predictions preserve flat slopes, endpoints and adjacent floats", 
 
 test("offline verification rejects invalid runtime references and mismatched columns", () => {
   for (const corrupt of [
-    (x) => (x[2][0][2] = 999),
-    (x) => x[4][0].pop(),
-    (x) => (x[3][0][2] = -1),
-    (x) => (x[6][0][0] = 999),
+    (x) => (x[3][0][2] = 999),
     (x) => x[5][0].pop(),
+    (x) => (x[4][0][2] = -1),
+    (x) => (x[7][0][0] = 999),
+    (x) => x[6][0].pop(),
     (x) => Reflect.set(x, 0, "unknown"),
     (x) => (x[1] = 0),
     (x) => (x[1] = Infinity),
-    (x) => (x[2][0][1] = 0),
-    (x) => (x[2][0][1] = 128),
-    (x) => (x[2][0][1] = 1.5),
-    (x) => (x[2][0][2] = "bad"),
-    (x) => x[2][1].pop(),
-    (x) => x[2][1].push(0),
-    (x) => x[2][0].push("extra"),
-    (x) => x[8]!.e!.push({ name: "past", time: 101 }),
+    (x) => (x[3][0][1] = 0),
+    (x) => (x[3][0][1] = 128),
+    (x) => (x[3][0][1] = 1.5),
+    (x) => (x[3][0][2] = "bad"),
+    (x) => x[3][1].pop(),
+    (x) => x[3][1].push(0),
+    (x) => x[3][0].push("extra"),
+    (x) => x[9]!.e!.push({ name: "past", time: 101 }),
     (x) => Reflect.set(x, x.length, []),
   ] satisfies ((x: import("@motionc/runtime").RuntimeClip) => void)[]) {
     const clip = structuredClone(buildRuntime(source, { precision: "exact" }));
@@ -286,15 +286,16 @@ test("mc stores only present channels for every mask and resolves them by bindin
     const clip = JSON.parse(
       JSON.stringify(buildRuntime(ir, { precision: "exact" })),
     );
-    assert.equal(clip.length, 8);
-    assert.equal(clip[1], loop ? -100 : 100);
+    assert.equal(clip.length, 9);
+    assert.equal(clip[1], 100);
+    assert.equal(clip[2], Number(loop));
     assert.ok(verifyExact(ir, expandRuntime(clip)).ok);
     assert.equal(trackIndex(clip, "unknown", "x"), -1);
     const play = createSampler(clip);
     for (const t of [0, 49.99, 50, -1, 100, 200])
       assert.deepEqual(play(t), sample(ir, t));
     layers.forEach(({ binding, id, channels }, i) => {
-      const row = clip[2][i];
+      const row = clip[3][i];
       assert.equal(row[1], i + 1);
       assert.equal(
         row.length,

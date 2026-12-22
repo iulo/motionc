@@ -35,7 +35,7 @@ test("direct keys are cached, read only and independent of the asset", () => {
   const ir = parseIR(clipFor("pulse"));
   const asset = buildRuntime(ir, { precision: "exact" });
   for (const clip of [asset, JSON.parse(JSON.stringify(asset))]) {
-    const frozen = Object.isFrozen(clip[7][0]);
+    const frozen = Object.isFrozen(clip[8][0]);
     const reader = createTrackReader(
       clip,
       trackIndex(clip, ir.layers[0].binding, "scaleX"),
@@ -47,7 +47,7 @@ test("direct keys are cached, read only and independent of the asset", () => {
     assert.throws(() => (reader.key(0)[1] = 4), TypeError);
     // @ts-expect-error Exercise a JavaScript caller mutating a read-only key.
     assert.throws(() => (reader.key(0)[2][0] = 4), TypeError);
-    assert.equal(Object.isFrozen(clip[7][0]), frozen);
+    assert.equal(Object.isFrozen(clip[8][0]), frozen);
     for (const t of [0, 1, -10, 340, 1199.6, 1200, 1250])
       assert.equal(reader.sample(t), sample(ir, t)[0].values.scaleX);
     for (const x of [-1, 0.2, NaN, Infinity, 2]) {
@@ -85,7 +85,7 @@ test("frequent columns get short IDs while shared clocks handle ties and distinc
     play = createSampler(clip);
   const index = trackIndex(clip, ir.layers.at(-1)!.binding, "x");
   assert.ok(index >= 0 && index < 10);
-  assert.ok(clip[3][index][0] < 10);
+  assert.ok(clip[4][index][0] < 10);
   assert.deepEqual(
     buildRuntime(expandRuntime(clip), { precision: "exact" }),
     clip,

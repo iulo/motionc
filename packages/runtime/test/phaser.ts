@@ -12,7 +12,8 @@ function clip(mask: number, loop = false): RuntimeClip {
   );
   return [
     "mc",
-    loop ? -100 : 100,
+    100,
+    loop ? 1 : 0,
     [["dot", mask, ...ids.map((_, i) => i), "source"]],
     ids.map((i, k) => [0, k, i === 6 ? 1 : 0]),
     [[0, 50, 100]],
@@ -117,7 +118,7 @@ test("validate all bindings before touching targets or installing listeners", ()
   const dot = sprite(),
     scene = { events: new EventEmitter() },
     c = clip(1);
-  c[2].push(["constructor", 1, 0]);
+  c[3].push(["constructor", 1, 0]);
   assert.throws(() => play(scene, c, { dot }), /missing Phaser target/);
   assert.equal(dot.x, 0);
   assert.deepEqual(scene.events.eventNames(), []);
@@ -205,7 +206,7 @@ test("relative pivot stays anchored with nonuniform scale and reverse seeks", ()
 
 test("a horizontal reveal crops source pixels without stretching", () => {
   const c = clip(4);
-  c[5][0] = [-1, 0.5, 2];
+  c[6][0] = [-1, 0.5, 2];
   const dot = sprite();
   const options = {
     transforms: { dot: relativeTransform({ crop: [2, 3, 60, 8] }) },

@@ -14,7 +14,7 @@ import { play } from "@motionc/runtime/phaser";
 ${fetchClip}
 // Supply ${layerCount} existing Phaser objects in clip order.
 export function start(scene, sprites) {
-  const targets = Object.fromEntries(clip[2].map(([id], i) => [id, sprites[i]]));
+  const targets = Object.fromEntries(clip[3].map(([id], i) => [id, sprites[i]]));
   return play(scene, clip, targets);
 }`;
   return `// npm install @motionc/runtime
@@ -23,7 +23,7 @@ import { bindSampler, clipInfo } from "@motionc/runtime";
 ${fetchClip}
 // Supply ${layerCount} elements in clip order. Use wrappers for existing transforms.
 export function start(elements) {
-  const writers = Object.fromEntries(clip[2].map(([id], i) => {
+  const writers = Object.fromEntries(clip[3].map(([id], i) => {
     const el = elements[i];
     return [id, ({ x = 0, y = 0, rotation = 0, scaleX = 1, scaleY = 1, opacity${frame ? ", frame" : ""} }) => {
       el.style.transform = \`translate(\${x}px,\${y}px) rotate(\${rotation}deg) scale(\${scaleX},\${scaleY})\`;

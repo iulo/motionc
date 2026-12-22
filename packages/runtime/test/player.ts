@@ -11,7 +11,8 @@ import {
 test("standalone player samples a sparse opacity track and wraps", () => {
   const clip: import("@motionc/runtime").RuntimeClip = [
     "mc",
-    -100,
+    100,
+    1,
     [["tag", 32, 0]],
     [[0, 0, 0]],
     [[0, 100]],
@@ -36,14 +37,14 @@ test("standalone player samples a sparse opacity track and wraps", () => {
 test("balanced samples stay consistent across holds, linear segments, seeks and wraps", () => {
   const clip: import("@motionc/runtime").RuntimeClip = [
     "mc",
-    -400,
+    400,
+    3,
     [["icon", 1, 0]],
     [[0, 0, 0]],
     [[20, 120, 220, 320]],
     [[0, 90, 0, 90]],
     [[0, 1, 0, 1]],
     ["ease", "linear"],
-    { p: "b" },
   ];
   const sample = createSampler(clip);
   const at = (ms: number) => sample(ms)[0].values.x!;
@@ -64,6 +65,7 @@ test("balanced samplers and track readers isolate clocks sharing a curve", () =>
   const clip: import("@motionc/runtime").RuntimeClip = [
     "mc",
     200,
+    2,
     [["icon", 3, 0, 1]],
     [
       [0, 0, 0],
@@ -76,7 +78,6 @@ test("balanced samplers and track readers isolate clocks sharing a curve", () =>
     [[0, 1]],
     [[0, 0]],
     ["ease"],
-    { p: "b" },
   ];
   const sample = createSampler(clip),
     other = createSampler(clip);
@@ -93,7 +94,8 @@ test("balanced samplers and track readers isolate clocks sharing a curve", () =>
 test("held columns update across skipped intervals, ties, wraps and reverse seeks", () => {
   const clip: import("@motionc/runtime").RuntimeClip = [
     "mc",
-    -100,
+    100,
+    1,
     [],
     [
       [0, 0, 0],
@@ -106,10 +108,10 @@ test("held columns update across skipped intervals, ties, wraps and reverse seek
     [[0, 0, 0, 0], [0, 0], [0]],
     ["linear"],
   ];
-  for (const precision of [undefined, "b"] as const) {
-    clip[8] = precision ? { p: precision } : undefined;
+  for (const flags of [1, 3]) {
+    clip[2] = flags;
     const read = createColumnSampler(clip);
-    const readers = clip[3].map((_, i) => createTrackReader(clip, i));
+    const readers = clip[4].map((_, i) => createTrackReader(clip, i));
     for (const t of [
       95, 96, 0, 1, 10, 20, 30, 31, 40, 45, 50, 55, 60, 61, 75, 99, 100, -1,
       150, 5, 95, 5,
@@ -128,6 +130,7 @@ test("a failed sample cannot leave partially updated held values", () => {
   const clip: import("@motionc/runtime").RuntimeClip = [
     "mc",
     100,
+    0,
     [],
     [
       [0, 0, 0],

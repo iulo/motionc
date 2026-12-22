@@ -11,7 +11,8 @@ test("collector result compiles through the package entry", () => {
   };
   const raw = captureMotion(frame, true);
   const { runtime, report } = compileCapture(raw);
-  assert.equal(runtime[1], -spin.duration * 1000);
+  assert.equal(runtime[1], spin.duration * 1000);
+  assert.equal(runtime[2] & 1, 1);
   assert.equal(report.rootId, frame.id);
   assert.equal(report.timelineExact, true);
 });

@@ -126,7 +126,7 @@ function frameWriter(
     options.frames && Object.hasOwn(options.frames, key)
       ? options.frames[key]
       : undefined;
-  for (const id of clip[5][clip[3][index][1]]) {
+  for (const id of clip[6][clip[4][index][1]]) {
     const name = names ? names[id] : id;
     if (
       (typeof name !== "string" && typeof name !== "number") ||
@@ -238,7 +238,7 @@ export function bindPhaser(
   options: PhaserOptions = {},
 ) {
   const sample = createColumnSampler(clip);
-  const writes = clip[2].map((row) => {
+  const writes = clip[3].map((row) => {
     const key = row[0];
     if (!Object.hasOwn(targets, key) || !targets[key])
       throw Error("missing Phaser target for " + key);
@@ -292,7 +292,7 @@ export function play(
   watch(scene.events, "update", update);
   watch(scene.events, "shutdown", destroy);
   watch(scene.events, "destroy", destroy);
-  for (const o of new Set(clip[2].map(([key]) => targets[key]))) {
+  for (const o of new Set(clip[3].map(([key]) => targets[key]))) {
     if (o.on && o.off) watch(o as Events, "destroy", destroy);
   }
   try {

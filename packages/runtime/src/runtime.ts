@@ -12,34 +12,52 @@ export type RuntimeLayer = [
 ];
 
 export type Precision = "exact" | "balanced";
+export const LOOP = 1;
+export const BALANCED = 2;
+const KNOWN_FLAGS = LOOP | BALANCED;
+
+export function validRuntimeFlags(flags: number) {
+  return (
+    Number.isInteger(flags) &&
+    flags >= 0 &&
+    flags <= KNOWN_FLAGS &&
+    (flags & ~KNOWN_FLAGS) === 0
+  );
+}
+
 export type RuntimeClip = [
   format: "mc",
-  signedDuration: number,
+  durationMs: number,
+  flags: number,
   layers: RuntimeLayer[],
   tracks: [times: number, values: number, easings: number][],
   times: number[][],
   values: number[][],
   easings: number[][],
   curves: Curve[],
-  metadata?: { p?: "b"; e?: ClipEvent[]; m?: Readonly<Record<string, number>> },
+  metadata?: { e?: ClipEvent[]; m?: Readonly<Record<string, number>> },
 ];
 
 // Check only the envelope at setup. The compiler validates the payload offline.
 function metadata(clip: RuntimeClip) {
-  const meta = clip[8];
+  const flags = clip[2],
+    meta = clip[9];
   if (
     clip[0] !== "mc" ||
-    clip.length < 8 ||
-    clip.length > 9 ||
+    clip.length < 9 ||
+    clip.length > 10 ||
+    !Number.isFinite(clip[1]) ||
+    clip[1] <= 0 ||
+    !validRuntimeFlags(flags) ||
     (meta !== undefined &&
       (!meta ||
         typeof meta !== "object" ||
         Array.isArray(meta) ||
-        (meta.p !== undefined && meta.p !== "b") ||
+        Object.keys(meta).some((key) => key !== "e" && key !== "m") ||
         (meta.e !== undefined && !Array.isArray(meta.e)) ||
         (meta.m !== undefined &&
           (!meta.m || typeof meta.m !== "object" || Array.isArray(meta.m))) ||
-        (meta.p === undefined && !meta.e && !meta.m)))
+        (!meta.e && !meta.m)))
   )
     throw Error("unsupported runtime format");
   return meta;
@@ -48,7 +66,7 @@ function metadata(clip: RuntimeClip) {
 // Resolve once at setup. Indices are local to a compiled clip.
 export function trackIndex(clip: RuntimeClip, binding: string, prop: Prop) {
   metadata(clip);
-  const row = clip[2].find((layer) => layer[0] === binding);
+  const row = clip[3].find((layer) => layer[0] === binding);
   if (row) {
     let j = 2;
     for (let i = 0; i < props.length; i++) {
@@ -146,8 +164,10 @@ function single(g: Group, t: number) {
 
 // Direct access for components that consume just one track.
 export function createTrackReader(clip: RuntimeClip, index: number) {
-  const balanced = metadata(clip)?.p === "b";
-  const [, d, , tracks, ts, vs, es, cs] = clip;
+  metadata(clip);
+  const balanced = !!(clip[2] & BALANCED),
+    loop = !!(clip[2] & LOOP);
+  const [, d, , , tracks, ts, vs, es, cs] = clip;
   if (!Number.isInteger(index) || index < 0 || index >= tracks.length)
     throw new RangeError("invalid track index");
   const [a, b, c] = tracks[index];
@@ -180,7 +200,7 @@ export function createTrackReader(clip: RuntimeClip, index: number) {
       return key;
     },
     sample(time: number) {
-      return single(g, clipTime(Math.abs(d), d < 0, time));
+      return single(g, clipTime(d, loop, time));
     },
   };
 }
@@ -190,10 +210,11 @@ type Pose = { binding: string; values: Partial<Record<Prop, number>> };
 /** Sample trusted compiled data by track index. The returned buffer is
  * borrowed until the next call. Do not mutate it. */
 export function createColumnSampler(clip: RuntimeClip) {
-  const balanced = metadata(clip)?.p === "b";
-  const [, d, , tracks, times, values, easings, cs] = clip;
-  const curves = cs.map((c) => prepare(c, balanced)),
-    duration = Math.abs(d);
+  metadata(clip);
+  const balanced = !!(clip[2] & BALANCED),
+    loop = !!(clip[2] & LOOP);
+  const [, duration, , , tracks, times, values, easings, cs] = clip;
+  const curves = cs.map((c) => prepare(c, balanced));
   const solvers = easings.map((es) => es.map((i) => curves[i]));
   const clocks = new Map<string, Group>(),
     singles: Group[] = [],
@@ -216,7 +237,7 @@ export function createColumnSampler(clip: RuntimeClip) {
   // NaN forces a full write on the first sample and after a failed mix.
   let previous = NaN;
   return function sample(time: number) {
-    const t = clipTime(duration, d < 0, time);
+    const t = clipTime(duration, loop, time);
     const lo = Math.min(previous, t),
       hi = Math.max(previous, t);
     previous = NaN;
@@ -241,7 +262,7 @@ export function createColumnSampler(clip: RuntimeClip) {
 // Each sampler overwrites the same pose objects on every call.
 export function createSampler(clip: RuntimeClip) {
   const columns = createColumnSampler(clip);
-  const layers = clip[2];
+  const layers = clip[3];
   const poses: Pose[] = layers.map((row) => ({ binding: row[0], values: {} }));
   return function sample(time: number) {
     const scratch = columns(time);
@@ -272,7 +293,7 @@ export function bindSampler(
   writers: Record<string, MotionWriter>,
 ) {
   const sample = createSampler(clip);
-  const apply = clip[2].map(([key]) => {
+  const apply = clip[3].map(([key]) => {
     const writer = Object.hasOwn(writers, key) ? writers[key] : undefined;
     if (typeof writer !== "function")
       throw Error("missing motion writer for " + key);
@@ -290,12 +311,12 @@ export function bindSampler(
 /** Resolve once at setup. The application clock owns event delivery. */
 export function clipInfo(clip: RuntimeClip) {
   const meta = metadata(clip);
-  const precision: Precision = meta?.p === "b" ? "balanced" : "exact";
+  const precision: Precision = clip[2] & BALANCED ? "balanced" : "exact";
   const events: readonly Readonly<ClipEvent>[] = meta?.e ?? [];
   const markers: Readonly<Partial<Record<string, number>>> = meta?.m ?? {};
   return {
-    durationMs: Math.abs(clip[1]),
-    loop: clip[1] < 0,
+    durationMs: clip[1],
+    loop: !!(clip[2] & LOOP),
     precision,
     events,
     markers,

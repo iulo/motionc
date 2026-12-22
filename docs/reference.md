@@ -193,13 +193,15 @@ their source timelines when upgrading the preview. Deploy the player and its
 assets together.
 
 ```text
-["mc", signedDuration, layers, tracks, times, values, easings, curves, metadata?]
+["mc", durationMs, flags, layers, tracks, times, values, easings, curves, metadata?]
 ```
 
-The optional metadata object stores only populated fields. `p: "b"` selects
-balanced precision, `e` holds ordered events and `m` holds marker constants.
-Omitting `p` selects exact precision. A negative duration enables looping.
-Zero duration is invalid. Rebuild clips from source when upgrading.
+Duration is positive and may include fractional milliseconds. The required
+integer `flags` uses bit 0 for looping and bit 1 for balanced precision.
+Values 0 and 1 select exact, 2 and 3 select balanced. Other bits are reserved
+and rejected. Optional metadata holds ordered events (`e`) and marker
+constants (`m`). Rebuild older clips with signed durations or precision
+metadata from source before upgrading the player.
 
 ```ts
 const { durationMs, loop, precision, events, markers } = clipInfo(clip);

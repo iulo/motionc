@@ -86,7 +86,7 @@ test("precision is scoped to runtime builds and strict verification detects roun
   assert.equal(JSON.parse(cli(0, "verify", src, out)).mode, "balanced");
   cli(3, "verify", src, out, "--exact");
   const bad = JSON.parse(readFileSync(out, "utf8"));
-  bad[5][0][0] += 0.001;
+  bad[6][0][0] += 0.001;
   writeFileSync(out, JSON.stringify(bad));
   cli(3, "verify", src, out);
   cli(0, ...args, "--precision", "exact", "-o", out);

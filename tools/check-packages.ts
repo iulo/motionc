@@ -82,7 +82,7 @@ try {
     `
   import { bindPhaser } from "@motionc/runtime/phaser";
   const dot = { x: 0, y: 0, scaleX: 1, scaleY: 1, angle: 0, alpha: 1 };
-  const apply = bindPhaser(["mc",100,[["dot",1,0]],[[0,0,0]],[[0,100]],[[0,10]],[[0,0]],["linear"]],{dot});
+  const apply = bindPhaser(["mc",100,0,[["dot",1,0]],[[0,0,0]],[[0,100]],[[0,10]],[[0,0]],["linear"]],{dot});
   apply(50);
   if(dot.x!==5) throw Error("Phaser binding");
  `,
