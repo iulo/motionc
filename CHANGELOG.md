@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0](https://github.com/iulo/motionc/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+### Features
+
+* compile named keyframes and unify clip metadata and Phaser track readers ([cf0ad04](https://github.com/iulo/motionc/commit/cf0ad04d73e9169419d2d76d097007784e7afc72))
+
 ## [0.5.0](https://github.com/iulo/motionc/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 ### Features
