@@ -21,7 +21,7 @@ motionc verify ir.json clip.json --exact
 - Use runtime JSON with the standard sampler or Phaser adapter. Resolve bindings once and reuse writers and output buffers.
 - If the host already samples key tuples, try `motionc build shared.json --target module -o keys.mjs`. For direct channel sampling try `--target indexed` and `sampleIndexed`. Import the generated module at build time. Keep the compiler out of the player bundle.
 - For host-owned static data, validate literal keys and compile with `emitTrackList` or `emitTrackModule` from `@motionc/compiler`. Preserve custom labels, duplicate times and missing easing. Keep dynamic expressions in the application. Treat shared rows as read-only. Use `indexedKey` for occasional reads. Profile frequent full-row access before migrating it.
-- Supply the existing blend function and local milliseconds. Only use `prepareBezier12` when the original solver matches its twelve-split midpoint convention. Prepare once per curve. Include table memory and setup time in the comparison.
+- Supply the existing blend function and local milliseconds. Check curve sampling against the source, including flat tangents and endpoints. Prepare once per curve. Include table memory and setup time in the comparison.
 
 ## Measure the final build
 

@@ -72,8 +72,8 @@ function update(elapsed) {
 - Supply sorted `[time, value, outgoingEase?]` keys in the same time units
   as the clock. The last key at a repeated time wins. Omit easing for linear
   interpolation or use `"hold"`, `"in"`, `"out"`, `"inOut"`, or cubic controls
-  `[x1, y1, x2, y2]` with x in [0,1]. `sampleTrack` and `trackEase` use
-  twelve bisections for curves. This precision applies only to numeric tracks.
+  `[x1, y1, x2, y2]` with x in [0,1]. Numeric tracks share the clip player’s
+  Bézier solver. They default to balanced easing.
 - Numeric rotation and baseAngle use **radians**. x and y are offsets.
   scaleX and scaleY override scale. Invisible targets skip pose writes.
   `applyTracks(target, tracks, time, x, y, unit, opacity, baseScale)`
@@ -204,3 +204,11 @@ function update(elapsed) {
 Use `emitTrackBatch` if any consumer still reads by original position.
 Measure the size of the batch and its bindings together. A separate mapping
 shipped alongside positional consumers can cancel the savings.
+
+### Playback precision
+
+Compiled clips carry their precision. Numeric tracks default to balanced
+and keep the original key values. To request the reference solver, pass
+`{ precision: "exact" }` to `prepareTrack`, `prepareTracks` or `bindTrackBatch`.
+For `createTrackBatch` and `sampleTrack`, pass options after the numeric fallback.
+For `trackEase`, pass them after the curve. Prepared tracks retain their precision.

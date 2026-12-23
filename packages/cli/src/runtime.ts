@@ -4,7 +4,6 @@ export {
   createColumnSampler,
   indexedKey,
   sampleIndexed,
-  prepareBezier12,
   type IndexedTrack,
   createTrackReader,
   trackIndex,

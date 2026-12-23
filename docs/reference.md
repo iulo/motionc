@@ -86,7 +86,8 @@ argument of `bindUI`, `bindTimeline` or `compileCapture(input, expected, options
   local error budget (0.01 units or degrees, 0.0001 scale or opacity),
   including overshoot and solver error, the entire clip uses exact.
   The compiler also tries one fewer decimal place per property family
-  (budgets of 0.1 and 0.001). Shared tracks use the finer requirement.
+  (0.1 local units for position, 0.05 degrees for rotation and 0.001 for
+  scale or opacity). Shared tracks use the strictest applicable limit.
   A track keeps its finer values if the shorter version exceeds its budget
   or merges adjacent values that were distinct at the finer precision.
 
@@ -97,10 +98,20 @@ argument of `bindUI`, `bindTimeline` or `compileCapture(input, expected, options
   and verification time. Parent transforms and rasterization can amplify
   small local differences. Pixel equality is not guaranteed.
 
-  The player uses a 64-point table to start Newton iteration for each
-  cubic Bézier. Sampling a time no longer depends on earlier seeks.
+  The player uses a 64-point table to start Newton iteration for non-preset
+  cubic Béziers. When the squared Newton step is below 1e-8 times
+  the slope, Balanced reuses the inverse slope for one final correction.
+  Flat slopes or out-of-range results trigger bisection. Sampling a time
+  does not depend on earlier seeks.
   Choose `exact` to retain the original key values and reference solver results.
 
+Both players read precision directly from the compiled clip.
+Balanced uses cached cubic Hermite
+interpolation for ease-in, ease-out and ease-in-out, including equivalent
+numeric controls. Each preset has 64 intervals and uses 2 KiB of coefficients.
+Balanced builds these coefficients with four Newton steps per interior node.
+The three intervals nearest a flat endpoint use the same direct solver
+with a square-root starting estimate. These presets need no inverse seed table.
 Both preserve timestamps, ties, curve definitions, frame indices and events.
 Use `clipInfo(clip).precision` or `motionc analyze clip.json` to check the effective mode.
 For a balanced candidate, `verify source.json clip.json` checks decoded keys
@@ -153,7 +164,7 @@ sampler retains the held value in its output buffer. A seek across the
 entire interval still updates that value. Treat the returned buffer as
 read-only.
 
-Both modes precompute three coefficients per Bézier curve. Balanced playback
+For other Bézier curves, Balanced playback
 interpolates a starting parameter from 64 equally spaced progress samples.
 Each interior entry uses 12 bisections at setup. Newton iteration refines
 the estimate and falls back to 28 bisections if needed. Curves with the
@@ -161,7 +172,8 @@ same pair of x controls share a 256-byte Float32 table. The runtime caches
 up to 32 tables (8 KiB of data plus object overhead). Active samplers retain
 their tables even after eviction.
 
-Exact playback starts with a half-step correction and verifies two adjacent
+Exact playback uses the same 64-point inverse table for its initial guess,
+including for preset curves. It verifies two adjacent
 dyadic cells around the predicted root
 using the reference polynomial. It repeats the midpoint comparison, then
 finishes the reference search inside the selected cell. Uncertain bounds
@@ -356,7 +368,7 @@ When the build plugin controls every numeric output reference, `compileTrackBatc
 
 For a build plugin, `buildTrackModule(ir, "indexed")` includes the timeline. To compile host data directly, use `emitTrackModule({dot: {x: keys}}, "indexed")` or `emitTrackList([keys], "indexed")` from `@motionc/compiler`. Those two functions return ES module source with only a default export. Omit the layout argument for ordinary key tuples. Keys are `[timeMs, value]` or `[timeMs, value, easing]` in nondecreasing, nonnegative time order. Integer deltas can be packed with easing indices and decoded once at import. Fractional or unsafe times use literals. For `emitTrackList` with ordinary keys, the compiler also tries storing time deltas and easing indices separately from values. A row can use scaled integers only when division reproduces every number exactly, including signed zero. The compiler picks a split layout only if its UTF-8 source is no larger and its level-9 DEFLATE score is smaller than the previous encoding. Decoding happens once at module initialization. The player sees the same key tuples. Measure the final bundle separately because minification and other compression formats can change the result.
 
-With custom data supply a blend function `(from, to, easing, progress) => number` that understands your easing labels and handles `null` for omitted easing. Equal values skip blending. Use `prepareBezier12(x1, y1, x2, y2)` from `@motionc/runtime` only to match a host that performs twelve midpoint bisections and evaluates the final interval midpoint. Create it once per curve. Its table costs 4,098 bytes per curve plus object overhead. Standard motionc interpolation retains its own higher precision.
+With custom data supply a blend function `(from, to, easing, progress) => number` that understands your easing labels and handles `null` for omitted easing. Equal values skip blending.
 
 ## Byte-exact JSON archives (experimental)
 

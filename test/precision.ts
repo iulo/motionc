@@ -114,9 +114,11 @@ function compare(source: IR) {
         const limit =
           prop === "frame"
             ? 0
-            : ["x", "y", "rotation"].includes(prop)
-              ? 0.1
-              : 0.001;
+            : prop === "rotation"
+              ? 0.05
+              : ["x", "y"].includes(prop)
+                ? 0.1
+                : 0.001;
         assert.ok(
           Math.abs(actual[j].values[prop]! - values[prop]!) <= limit,
           prop + " at " + t,
@@ -246,4 +248,18 @@ test("runtime and compiler reject legacy clips, invalid durations and unknown fl
     assert.throws(() => createTrackReader(broken, 0));
     assert.throws(() => clipInfo(broken));
   }
+});
+
+test("rotation shares its stricter budget with position even on overshoot", () => {
+  const source = parseIR({
+    ...ir,
+    layers: [{ id: "a", binding: "a", channels: { x: 0, rotation: 0 } }],
+    tracks: [
+      Array.from({ length: 100 }, (_, i) => [i, i + 0.049, [0.5, 1.5, 0.5, 1]]),
+    ],
+  });
+  const clip = buildRuntime(source);
+  assert.equal(clipInfo(clip).precision, "balanced");
+  assert.equal(expandRuntime(clip).tracks[0][0][1], 0.05);
+  compare(source);
 });

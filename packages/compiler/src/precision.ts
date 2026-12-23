@@ -23,8 +23,11 @@ function safe(a: Key, b: Key, from: number, to: number, limit: number) {
   );
 }
 
-function project(keys: Key[], digits: number): Key[] | null {
-  const limit = 10 ** -digits;
+function project(
+  keys: Key[],
+  digits: number,
+  limit = 10 ** -digits,
+): Key[] | null {
   const row: Key[] = [];
   for (const [j, key] of keys.entries()) {
     const [time, value, curve] = key;
@@ -45,11 +48,18 @@ function project(keys: Key[], digits: number): Key[] | null {
 // shorter decimals. Never erase a transition preserved by the finer row.
 export function* projections(ir: IR): Generator<IR> {
   const digits = ir.tracks.map(() => 2);
-  for (const { channels } of ir.layers)
+  const limits = ir.tracks.map(() => 0.1);
+  for (const { channels } of ir.layers) {
+    if (channels.rotation !== undefined)
+      limits[channels.rotation] = Math.min(limits[channels.rotation], 0.05);
     for (const prop of ["opacity", "scaleX", "scaleY"] as const) {
       const i = channels[prop];
-      if (i !== undefined) digits[i] = 4;
+      if (i !== undefined) {
+        digits[i] = 4;
+        limits[i] = 0.001;
+      }
     }
+  }
   const fine: Key[][] = [];
   const compact: Key[][] = [];
   const changed = new Set<number>();
@@ -59,7 +69,7 @@ export function* projections(ir: IR): Generator<IR> {
     const row = project(keys, d);
     if (!row) return;
     fine.push(row);
-    const shorter = project(keys, d - 1);
+    const shorter = project(keys, d - 1, limits[i]);
     if (
       shorter &&
       shorter.some((k, j) => k[1] !== row[j][1]) &&

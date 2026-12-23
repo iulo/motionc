@@ -11,7 +11,11 @@ import {
   sampleTrack,
   trackEase,
 } from "../dist/phaser.js";
-import { prepareBezier12 } from "../dist/index.js";
+import {
+  createSampler,
+  createTrackReader,
+  type RuntimeClip,
+} from "../dist/index.js";
 
 function target() {
   return {
@@ -68,18 +72,44 @@ test("seeking, repeated keys, holds and fallback", () => {
   assert.equal(sampleTrack([[1, -1]], 10), -1);
   assert.equal(trackEase(1, "hold"), 1);
 });
-test("custom and named easing match the fixed precision solver", () => {
+test("numeric and compiled tracks share easing across modes and seeks", () => {
   for (const [name, c] of [
     ["in", [0.42, 0, 1, 1]],
     ["out", [0, 0, 0.58, 1]],
     ["inOut", [0.42, 0, 0.58, 1]],
     [null, [1, -1, 0, 2]],
   ] as const) {
-    const expected = prepareBezier12(c[0], c[1], c[2], c[3]);
-    for (let i = 0; i <= 4096; i++) {
-      const t = i / 4096;
-      assert.equal(trackEase(t, c), expected(t));
-      if (name) assert.equal(trackEase(t, name), expected(t));
+    const clip: RuntimeClip = [
+      "mc",
+      1,
+      2,
+      [["dot", 1, 0]],
+      [[0, 0, 0]],
+      [[0, 1]],
+      [[-12.125, 43.234]],
+      [[0, 0]],
+      [[...c]],
+    ];
+    const keys = [
+      [0, -12.125, name ?? c],
+      [1, 43.234],
+    ] as const;
+    for (const precision of ["balanced", "exact"] as const) {
+      const opts = { precision };
+      clip[2] = precision === "exact" ? 0 : 2;
+      const read = createTrackReader(clip, 0);
+      const sample = createSampler(clip);
+      const prepared = prepareTrack(keys, opts);
+      const batch = createTrackBatch([keys], 0, opts);
+      for (let i = 0; i <= 4096; i++) {
+        const t = ((i * 31) % 4097) / 4096;
+        const expected = read.sample(t);
+        assert.equal(sample(t)[0].values.x, expected);
+        if (name) assert.equal(trackEase(t, name, opts), trackEase(t, c, opts));
+        assert.equal(sampleTrack(keys, t, 0, opts), expected);
+        assert.equal(samplePreparedTrack(prepared, t), expected);
+        assert.equal(batch(t)[0], expected);
+      }
     }
   }
 });
@@ -363,4 +393,30 @@ test("batch sampling keeps output order across activation, ties and reverse seek
     );
   }
   assert.equal(createTrackBatch([])(1).length, 0);
+});
+
+test("exact clips keep their solver and direct track reads follow edited controls", () => {
+  const clip: RuntimeClip = [
+    "mc",
+    1,
+    0,
+    [["dot", 1, 0]],
+    [[0, 0, 0]],
+    [[0, 1]],
+    [[0, 1]],
+    [[0, 0]],
+    ["ease-in"],
+  ];
+  const exact = createTrackReader(clip, 0);
+  const controls: [number, number, number, number] = [0.42, 0, 1, 1];
+  const u = 0.314;
+  assert.equal(exact.sample(u), trackEase(u, "in", { precision: "exact" }));
+  assert.equal(trackEase(u, controls), trackEase(u, "in"));
+  controls[0] = 0;
+  controls[2] = 0.58;
+  assert.equal(trackEase(u, controls), trackEase(u, "out"));
+  assert.throws(
+    () => prepareTrack([[0, 1]], { precision: "unknown" as never }),
+    /invalid precision/,
+  );
 });

@@ -1,5 +1,7 @@
-import { prepareBezier12 } from "./index.js";
+import { mix } from "./timing.js";
+import { prepare, type EasingMode } from "./bezier.js";
 
+export type TrackOptions = { precision?: EasingMode };
 export type TrackEase =
   | "in"
   | "out"
@@ -17,32 +19,45 @@ export type TransformTracks<T extends TrackInput = NumericTrack> = Partial<
   Record<"x" | "y" | "scale" | "scaleX" | "scaleY" | "rotation" | "alpha", T>
 >;
 
-const easing = {
-  in: /* @__PURE__ */ prepareBezier12(0.42, 0, 1, 1),
-  out: /* @__PURE__ */ prepareBezier12(0, 0, 0.58, 1),
-  inOut: /* @__PURE__ */ prepareBezier12(0.42, 0, 0.58, 1),
-};
-
-function component(t: number, a: number, b: number) {
-  const k = 1 - t;
-  return 3 * k * k * t * a + 3 * k * t * t * b + t * t * t;
+type Solver = (p: number) => number;
+const hold = (p: number) => Number(p >= 1);
+function bank(mode: EasingMode) {
+  const custom = new WeakMap<
+    readonly number[],
+    { points: number[]; solve: Solver }
+  >();
+  const named = {
+    in: prepare("ease-in", mode)!,
+    out: prepare("ease-out", mode)!,
+    inOut: prepare("ease-in-out", mode)!,
+    hold,
+  };
+  return (e: TrackEase) => {
+    if (typeof e === "string") return named[e];
+    const cached = custom.get(e);
+    if (
+      cached &&
+      cached.points[0] === e[0] &&
+      cached.points[1] === e[1] &&
+      cached.points[2] === e[2] &&
+      cached.points[3] === e[3]
+    )
+      return cached.solve;
+    const points: [number, number, number, number] = [...e];
+    const solve = prepare(points, mode)!;
+    custom.set(e, { points, solve });
+    return solve;
+  };
 }
-
-/** Match twelve midpoint bisections without allocating a table per custom curve. */
-export function trackEase(p: number, e?: TrackEase) {
+const banks: Partial<Record<EasingMode, ReturnType<typeof bank>>> = {};
+function solvers(options?: TrackOptions) {
+  const mode = options?.precision ?? "balanced";
+  if (mode !== "balanced" && mode !== "exact") throw Error("invalid precision");
+  return (banks[mode] ??= bank(mode));
+}
+export function trackEase(p: number, e?: TrackEase, options?: TrackOptions) {
   if (!e || p <= 0 || p >= 1) return p;
-  if (e === "hold") return 0;
-  if (e === "out") return easing.out(p);
-  if (e === "inOut") return easing.inOut(p);
-  if (e === "in") return easing.in(p);
-  let a = 0,
-    b = 1;
-  for (let i = 0; i < 12; i++) {
-    const t = (a + b) / 2;
-    if (component(t, e[0], e[2]) < p) a = t;
-    else b = t;
-  }
-  return component((a + b) / 2, e[1], e[3]);
+  return solvers(options)(e)(p);
 }
 
 /** Playback state owned by the sampler. Keep the original keys stable. */
@@ -57,14 +72,18 @@ interface Cursor {
   b: number;
   v: number;
   w: number;
-  ease: TrackEase | undefined;
+  resolve: ReturnType<typeof bank>;
+  ease: Solver | undefined;
 }
 export type PreparedTrack = Readonly<Cursor>;
 
 /** Keep the keys stable and let the player update the cursor in place.
  * Empty input produces undefined so the caller's fallback stays dynamic.
  */
-export function prepareTrack(keys: NumericTrack): PreparedTrack | undefined {
+export function prepareTrack(
+  keys: NumericTrack,
+  options?: TrackOptions,
+): PreparedTrack | undefined {
   if (!keys.length) return;
   let left = 0,
     right = keys.length - 1;
@@ -83,6 +102,7 @@ export function prepareTrack(keys: NumericTrack): PreparedTrack | undefined {
     b: 0,
     v: 0,
     w: 0,
+    resolve: solvers(options),
     ease: undefined,
   };
 }
@@ -90,6 +110,7 @@ export function prepareTrack(keys: NumericTrack): PreparedTrack | undefined {
 /** Prepare the supplied transform channels once, outside the frame loop. */
 export function prepareTracks(
   tracks: TransformTracks,
+  options?: TrackOptions,
 ): TransformTracks<PreparedTrack> {
   const result: TransformTracks<PreparedTrack> = {};
   for (const key of [
@@ -102,7 +123,7 @@ export function prepareTracks(
     "rotation",
   ] as const) {
     const keys = tracks[key];
-    if (keys) result[key] = prepareTrack(keys);
+    if (keys) result[key] = prepareTrack(keys, options);
   }
   return result;
 }
@@ -138,14 +159,11 @@ export function samplePreparedTrack(
     state.b = to[0];
     state.v = from[1];
     state.w = to[1];
-    state.ease = from[2];
+    state.ease = from[2] ? state.resolve(from[2]) : undefined;
   }
   if (state.v === state.w || time === state.a) return state.v;
-  return (
-    state.v +
-    (state.w - state.v) *
-      trackEase((time - state.a) / (state.b - state.a), state.ease)
-  );
+  const p = (time - state.a) / (state.b - state.a);
+  return mix(state.v, state.w, state.ease ? state.ease(p) : p);
 }
 
 /** Trusted output of the compiler's batch emitters. */
@@ -160,7 +178,9 @@ export interface CompiledTrackBatch {
 export function createTrackBatch(
   input: readonly NumericTrack[] | CompiledTrackBatch,
   fallback = 0,
+  options?: TrackOptions,
 ) {
+  const resolve = solvers(options);
   type Entry = PreparedTrack & { id: number };
   const compiled = "rows" in input;
   const rows = compiled ? input.rows : input;
@@ -199,6 +219,7 @@ export function createTrackBatch(
       b: 0,
       v: 0,
       w: 0,
+      resolve,
       ease: undefined,
     });
   }
@@ -236,9 +257,11 @@ export function createTrackBatch(
         values[track.id] = track.v;
       } else {
         const p = (time - track.a) / (track.b - track.a);
-        values[track.id] =
-          track.v +
-          (track.w - track.v) * (track.ease ? trackEase(p, track.ease) : p);
+        values[track.id] = mix(
+          track.v,
+          track.w,
+          track.ease ? track.ease(p) : p,
+        );
       }
     }
     return values;
@@ -250,6 +273,7 @@ export function sampleTrack(
   input: TrackInput | undefined,
   time: number,
   fallback = 0,
+  options?: TrackOptions,
 ) {
   if (typeof input === "function") return input(time);
   if (!input) return fallback;
@@ -280,17 +304,20 @@ export function sampleTrack(
     b = to[1];
   if (a === b || time === from[0]) return a;
   const p = (time - from[0]) / (to[0] - from[0]);
-  return a + (b - a) * (from.length === 2 ? p : trackEase(p, from[2]));
+  return mix(a, b, from.length === 2 ? p : trackEase(p, from[2], options));
 }
 
 /** Lazy, clock-local readers. Sibling properties share one sample per timestamp. */
-export function bindTrackBatch(batch: CompiledTrackBatch): TrackReader[] {
+export function bindTrackBatch(
+  batch: CompiledTrackBatch,
+  options?: TrackOptions,
+): TrackReader[] {
   let sample: ReturnType<typeof createTrackBatch> | undefined;
   let previous = NaN;
   let values: readonly number[];
   return batch.rows.map((_, slot) => (time: number) => {
     if (time !== previous) {
-      sample ??= createTrackBatch(batch);
+      sample ??= createTrackBatch(batch, 0, options);
       values = sample(time);
       previous = time;
     }

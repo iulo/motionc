@@ -95,14 +95,14 @@ try {
     "full",
     archives,
     `
-  import { createSampler, indexedKey, prepareBezier12, sampleIndexed, type IndexedTrack } from "@motionc/runtime";
+  import { createSampler, indexedKey, sampleIndexed, type IndexedTrack } from "@motionc/runtime";
   import { createSampler as original } from "@motionc/cli/runtime";
   import {emitTrackList, buildRuntime, importCSS} from "@motionc/compiler";
   import {motionc} from "@motionc/compiler/vite";
   import {captureMotion} from "@motionc/figma";
   const source=emitTrackList([[[0,0],[10,2]]], "indexed");
   const [t]: IndexedTrack[]=(await import("data:text/javascript,"+encodeURIComponent(source))).default;
-  const ease=prepareBezier12(.5,0,.5,1);
+  const ease=(u:number)=>u*u;
   if(indexedKey(t,1)[1]!==2 || sampleIndexed(t,5,(a,b,_,u)=>a+(b-a)*ease(u))!==2*ease(.5)) throw Error("indexed");
   if(createSampler!==original || !captureMotion) throw Error("exports");
   const ir=importCSS("@keyframes a {from {opacity:0} to {opacity:1}}",1000);

@@ -174,7 +174,7 @@ export function createTrackReader(clip: RuntimeClip, index: number) {
   const times = ts[a],
     values = vs[b],
     easing = es[c];
-  const curves = cs.map((c) => prepare(c, balanced));
+  const curves = cs.map((c) => prepare(c, balanced ? "balanced" : "exact"));
   const g = group(
     0,
     times,
@@ -214,7 +214,7 @@ export function createColumnSampler(clip: RuntimeClip) {
   const balanced = !!(clip[2] & BALANCED),
     loop = !!(clip[2] & LOOP);
   const [, duration, , , tracks, times, values, easings, cs] = clip;
-  const curves = cs.map((c) => prepare(c, balanced));
+  const curves = cs.map((c) => prepare(c, balanced ? "balanced" : "exact"));
   const solvers = easings.map((es) => es.map((i) => curves[i]));
   const clocks = new Map<string, Group>(),
     singles: Group[] = [],
