@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.0](https://github.com/iulo/motionc/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+### Features
+
+* **runtime:** unify balanced preset splines and accelerate exact curve solving ([0dee79f](https://github.com/iulo/motionc/commit/0dee79f8fc0e9175ea2392ad861d04a79f40a300))
+
 ## [0.7.0](https://github.com/iulo/motionc/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 ### Features
