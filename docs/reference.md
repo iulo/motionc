@@ -425,6 +425,12 @@ and result buffers are private to each instance. At setup the sampler finds the 
 of each group. It reuses the last output during these holds only while
 every column in the group is constant. Seeking backward or across a loop does not require replay.
 
+For full-duration linear motion with few shared time columns and no activity
+table, the player selects a direct loop at setup. It pairs each track's times
+with its values once, then skips clock grouping and hold checks on each frame.
+It still respects tied keys, loop boundaries and reverse seeks. This choice
+is internal to the column sampler and independent of the writer policy.
+
 Use the track reader to drive one property or inspect its original keys.
 It reads columns directly. Only requested key tuples are built and cached.
 The tuple and its curve are read-only. Indexes are zero-based and the reader

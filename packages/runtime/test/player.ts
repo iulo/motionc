@@ -223,3 +223,85 @@ test("reused sampler plans isolate cursors, output buffers and precision", () =>
     assert.deepEqual([...balanced(t)], [...fresh(t)]);
   assert.deepEqual([...first(26.53)], original);
 });
+
+test("full-length linear columns preserve ties, endpoints and independent seeks", () => {
+  for (const flags of [0, 1, 2, 3]) {
+    const clip: import("@motionc/runtime").RuntimeClip = [
+      "mc",
+      100,
+      flags,
+      [["dot", 3, 0, 1]],
+      [
+        [0, 0, 0],
+        [1, 1, 0],
+      ],
+      [
+        [0, 0, 25, 25, 50, 100, 100],
+        [0, 5, 13, 13, 13, 50, 100],
+      ],
+      [
+        [5, 7, 8, 1, 1, 4, 3],
+        [0, 0, 1, 2, 3, 1, 0],
+      ],
+      [[0, 0, 0, 0, 0, 0, 0]],
+      ["linear"],
+      { m: { jump: 25 } },
+    ];
+    const sample = createColumnSampler(clip),
+      second = createColumnSampler(clip);
+    const readers = clip[4].map((_, i) => createTrackReader(clip, i));
+    for (const t of [
+      0,
+      0.00001,
+      25,
+      13,
+      13.1,
+      30,
+      50,
+      99.9999,
+      100,
+      120,
+      -1,
+      -100,
+      -Number.MIN_VALUE,
+      0,
+    ]) {
+      const v = sample(t);
+      second(100 - t);
+      assert.deepEqual(
+        [...v],
+        readers.map((r) => r.sample(t)),
+      );
+    }
+    assert.throws(() => sample(NaN), /finite/);
+    assert.throws(() => sample(Infinity), /finite/);
+  }
+});
+
+test("packed full-length linear tracks decode before selecting a sampler", () => {
+  const clip: import("@motionc/runtime").RuntimeClip = [
+    "mc",
+    30,
+    4,
+    [["dot", 3, 0, 1]],
+    [
+      [0, 0, 0],
+      [1, 1, 0],
+    ],
+    [
+      [0, 1, 2],
+      [0, 2, 1],
+    ],
+    [
+      [0, 100, 200],
+      [1, 2, 3],
+    ],
+    [[0, 0, 0]],
+    ["linear"],
+    { t: [0, 10, 20, 30], s: [[0, 100, 1]] },
+  ];
+  const f = createSampler(clip);
+  assert.deepEqual(f(10)[0].values, { x: 1, y: 1.5 });
+  assert.deepEqual(f(30)[0].values, { x: 2, y: 3 });
+  assert.deepEqual(f(0)[0].values, { x: 0, y: 1 });
+});

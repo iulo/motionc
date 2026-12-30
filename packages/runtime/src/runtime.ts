@@ -345,15 +345,34 @@ type Pose = { binding: string; values: Partial<Record<Prop, number>> };
 
 // Keep only immutable setup data on the clip. Cursor and output buffers
 // are local to each player so simultaneous reverse seeks cannot interfere.
-const plans = new WeakMap<
-  RuntimeClip,
-  { balanced: boolean; singles: Group[]; shared: Group[] }
->();
+type LinearRow = { times: number[]; values: number[] };
+type Plan = { balanced: boolean } & (
+  | { linear: LinearRow[] }
+  | { singles: Group[]; shared: Group[] }
+);
+const plans = new WeakMap<RuntimeClip, Plan>();
 function plan(clip: RuntimeClip) {
   const cached = plans.get(clip);
   const balanced = !!(clip[2] & BALANCED);
   if (cached?.balanced === balanced) return cached;
-  const [, , , , tracks, times, values, easings, cs] = clip;
+  const [, duration, , , tracks, times, values, easings, cs] = clip;
+  // Full-length linear tracks with little clock sharing can be read directly.
+  // Keep the grouped path for sparse clips and heavily reused time columns.
+  if (
+    !clip[9]?.a &&
+    cs.length === 1 &&
+    cs[0] === "linear" &&
+    times.length * 10 >= tracks.length * 9 &&
+    times.every((row) => row[0] === 0 && row[row.length - 1] === duration)
+  ) {
+    const linear = tracks.map(([t, v]) => ({
+      times: times[t],
+      values: values[v],
+    }));
+    const result = { balanced, linear };
+    plans.set(clip, result);
+    return result;
+  }
   const curves = cs.map((c) => prepare(c, balanced ? "balanced" : "exact"));
   const solvers = easings.map((es) => es.map((i) => curves[i]));
   const clocks = new Map<number, Group>(),
@@ -387,9 +406,31 @@ export function createColumnSampler(clip: RuntimeClip) {
   clip = decodeClip(clip);
   const duration = clip[1],
     loop = !!(clip[2] & LOOP);
-  const { singles, shared } = plan(clip);
+  const prepared = plan(clip);
   const scratch = new Float64Array(clip[4].length);
   const cursors = new Uint32Array(scratch.length);
+  if ("linear" in prepared) {
+    const rows = prepared.linear;
+    return function sampleLinear(time: number) {
+      const t = clipTime(duration, loop, time);
+      for (let k = 0; k < rows.length; k++) {
+        const { times, values } = rows[k];
+        if (t === duration) {
+          scratch[k] = values[values.length - 1];
+          continue;
+        }
+        let i = cursors[k];
+        if (!(times[i] <= t && t < times[i + 1]))
+          cursors[k] = i = locate(times, i, t);
+        const a = values[i],
+          b = values[i + 1];
+        scratch[k] =
+          a === b ? a : mix(a, b, (t - times[i]) / (times[i + 1] - times[i]));
+      }
+      return scratch;
+    };
+  }
+  const { singles, shared } = prepared;
   // NaN forces a full write on the first sample and after a failed mix.
   let previous = NaN;
   return function sample(time: number) {
