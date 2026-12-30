@@ -1,6 +1,7 @@
 // Runtime entry. Only imports arithmetic and constants, never the compiler.
 import { clipTime, mix, props, type Prop } from "./timing.js";
 import { prepare } from "./bezier.js";
+import { checkTimes, restoreTimes, restoreValues } from "./columns.js";
 import type { Curve } from "./timing.js";
 
 export type ClipEvent = { name: string; time: number };
@@ -14,7 +15,8 @@ export type RuntimeLayer = [
 export type Precision = "exact" | "balanced";
 export const LOOP = 1;
 export const BALANCED = 2;
-const KNOWN_FLAGS = LOOP | BALANCED;
+export const PACKED = 4;
+const KNOWN_FLAGS = LOOP | BALANCED | PACKED;
 
 export function validRuntimeFlags(flags: number) {
   return (
@@ -35,7 +37,14 @@ export type RuntimeClip = [
   values: number[][],
   easings: number[][],
   curves: Curve[],
-  metadata?: { e?: ClipEvent[]; m?: Readonly<Record<string, number>> },
+  metadata?: {
+    a?: (number[] | null)[];
+    i?: (number[] | null)[];
+    e?: ClipEvent[];
+    m?: Readonly<Record<string, number>>;
+    t?: number[];
+    s?: [number, number, number][];
+  },
 ];
 
 // Check only the envelope at setup. The compiler validates the payload offline.
@@ -49,18 +58,119 @@ function metadata(clip: RuntimeClip) {
     !Number.isFinite(clip[1]) ||
     clip[1] <= 0 ||
     !validRuntimeFlags(flags) ||
+    !!(flags & PACKED) !==
+      (meta?.t !== undefined ||
+        meta?.s !== undefined ||
+        meta?.i !== undefined) ||
     (meta !== undefined &&
       (!meta ||
         typeof meta !== "object" ||
         Array.isArray(meta) ||
-        Object.keys(meta).some((key) => key !== "e" && key !== "m") ||
+        Object.keys(meta).some(
+          (key) =>
+            key !== "i" &&
+            key !== "a" &&
+            key !== "e" &&
+            key !== "m" &&
+            key !== "t" &&
+            key !== "s",
+        ) ||
+        (meta.i !== undefined &&
+          (meta.a !== undefined ||
+            !Array.isArray(meta.i) ||
+            meta.i.length !== clip[3].length)) ||
+        (meta.a !== undefined &&
+          (!Array.isArray(meta.a) || meta.a.length !== clip[3].length)) ||
         (meta.e !== undefined && !Array.isArray(meta.e)) ||
         (meta.m !== undefined &&
           (!meta.m || typeof meta.m !== "object" || Array.isArray(meta.m))) ||
-        (!meta.e && !meta.m)))
+        (meta.t !== undefined && (!Array.isArray(meta.t) || !meta.t.length)) ||
+        (meta.s !== undefined && (!Array.isArray(meta.s) || !meta.s.length)) ||
+        (!meta.a && !meta.e && !meta.m && !(flags & PACKED))))
   )
     throw Error("unsupported runtime format");
   return meta;
+}
+
+function validateActivity(clip: RuntimeClip) {
+  const rows = clip[9]?.a;
+  if (!rows) return;
+  for (const row of rows) {
+    if (row === null) continue;
+    if (!Array.isArray(row) || row.length % 2)
+      throw Error("invalid activity ranges");
+    let last = 0;
+    for (const t of row) {
+      if (!Number.isFinite(t) || t < last || t > clip[1])
+        throw Error("invalid activity range");
+      last = t;
+    }
+  }
+}
+
+const decoded = new WeakMap<RuntimeClip, RuntimeClip>();
+
+/** Return the ordinary columns of a trusted, immutable runtime clip. */
+export function decodeClip(clip: RuntimeClip): RuntimeClip {
+  const meta = metadata(clip);
+  if (!(clip[2] & PACKED) && !meta?.a) return clip;
+  const cached = decoded.get(clip);
+  if (cached && ((cached[2] ^ clip[2]) & (LOOP | BALANCED)) === 0)
+    return cached;
+  if (!(clip[2] & PACKED)) {
+    validateActivity(clip);
+    decoded.set(clip, clip);
+    return clip;
+  }
+  const { t, s, i: indices, ...rest } = meta!;
+  const plain = clip.slice(0, 9) as RuntimeClip;
+  plain[2] &= ~PACKED;
+  if (t) {
+    checkTimes(t);
+    plain[5] = restoreTimes(clip[5], t, true);
+  }
+  if (s) {
+    const rows = (plain[6] = clip[6].slice());
+    let previous = -1;
+    for (const item of s) {
+      if (!Array.isArray(item) || item.length !== 3)
+        throw Error("invalid scale entry");
+      const [i, scale, unit] = item;
+      if (!Number.isSafeInteger(i) || i <= previous || i >= rows.length)
+        throw Error("invalid scale index");
+      rows[i] = restoreValues(rows[i], scale, unit);
+      previous = i;
+    }
+  }
+  if (indices) {
+    const activity = (rest.a = indices.slice());
+    for (let i = 0; i < indices.length; i++) {
+      const row = indices[i];
+      if (row === null) continue;
+      if (!Array.isArray(row)) throw Error("invalid activity indices");
+      const layer = plain[3][i],
+        times: number[] = (activity[i] = []);
+      for (let j = 0; j < row.length; j++) {
+        let index = row[j];
+        if (!Number.isSafeInteger(index) || index < 0)
+          throw Error("invalid activity index");
+        for (let k = 2; ; k++) {
+          const id = layer[k];
+          if (typeof id !== "number") throw Error("invalid activity index");
+          const column = plain[5][plain[4][id][0]];
+          if (index < column.length) {
+            times.push(column[index]);
+            break;
+          }
+          index -= column.length;
+        }
+      }
+    }
+  }
+  if (rest.a || rest.e || rest.m) plain[9] = rest;
+  validateActivity(plain);
+  decoded.set(clip, plain);
+  return plain;
 }
 
 // Resolve once at setup. Indices are local to a compiled clip.
@@ -84,7 +194,6 @@ type Group = Column & {
   solvers: ReturnType<typeof prepare>[];
   start: number;
   end: number;
-  cursor: number;
   extra?: Column[];
 };
 
@@ -101,8 +210,28 @@ function group(
     solvers,
     start: times[0],
     end: times[times.length - 1],
-    cursor: 0,
   };
+}
+
+// A shared clock only sleeps while every column it drives is held.
+// Tighten the evaluation bounds without touching the authored key indices.
+function heldEdges(g: Group) {
+  const n = g.times.length - 1;
+  let first = n,
+    last = 0;
+  const extra = g.extra;
+  for (let j = -1; j < (extra?.length ?? 0); j++) {
+    const v = j < 0 ? g.values : extra![j].values;
+    let a = 0,
+      b = n;
+    while (a < first && Object.is(v[a], v[a + 1])) a++;
+    while (b > last && Object.is(v[b], v[b - 1])) b--;
+    first = a;
+    last = b;
+    if (!first && last === n) return;
+  }
+  g.start = g.times[first];
+  g.end = g.times[last];
 }
 
 // Called only when the cursor misses. At tied times the last key wins.
@@ -119,16 +248,21 @@ function locate(times: number[], left: number, t: number) {
   return left;
 }
 
-function evaluateShared(g: Group, t: number, out: Float64Array) {
+function evaluateShared(
+  g: Group,
+  t: number,
+  out: Float64Array,
+  cursors: Uint32Array,
+) {
   const { times, values } = g;
-  let left = g.cursor,
+  let left = cursors[g.id],
     right = times.length - 1,
     progress = 0;
   if (t < g.start) left = right = 0;
   else if (t >= g.end) left = right;
   else {
     if (!(times[left] <= t && t < times[left + 1]))
-      g.cursor = left = locate(times, left, t);
+      cursors[g.id] = left = locate(times, left, t);
     right = left + 1;
     const u = (t - times[left]) / (times[right] - times[left]),
       solve = g.solvers[left];
@@ -147,13 +281,14 @@ function evaluateShared(g: Group, t: number, out: Float64Array) {
 }
 
 // A single column can return immediately on held and constant segments.
-function single(g: Group, t: number) {
+function single(g: Group, t: number, cursors: Uint32Array) {
   const v = g.values;
   if (t < g.start) return v[0];
   if (t >= g.end) return v[v.length - 1];
   const times = g.times;
-  let i = g.cursor;
-  if (!(times[i] <= t && t < times[i + 1])) g.cursor = i = locate(times, i, t);
+  let i = cursors[g.id];
+  if (!(times[i] <= t && t < times[i + 1]))
+    cursors[g.id] = i = locate(times, i, t);
   const a = v[i],
     b = v[i + 1];
   if (a === b) return a;
@@ -164,7 +299,7 @@ function single(g: Group, t: number) {
 
 // Direct access for components that consume just one track.
 export function createTrackReader(clip: RuntimeClip, index: number) {
-  metadata(clip);
+  clip = decodeClip(clip);
   const balanced = !!(clip[2] & BALANCED),
     loop = !!(clip[2] & LOOP);
   const [, d, , , tracks, ts, vs, es, cs] = clip;
@@ -183,6 +318,7 @@ export function createTrackReader(clip: RuntimeClip, index: number) {
   );
   type Entry = readonly [number, number, Readonly<Curve>];
   const keys = new Map<number, Entry>();
+  const cursors = new Uint32Array(1);
   return {
     length: times.length,
     key(i: number): Entry {
@@ -200,28 +336,32 @@ export function createTrackReader(clip: RuntimeClip, index: number) {
       return key;
     },
     sample(time: number) {
-      return single(g, clipTime(d, loop, time));
+      return single(g, clipTime(d, loop, time), cursors);
     },
   };
 }
 
 type Pose = { binding: string; values: Partial<Record<Prop, number>> };
 
-/** Sample trusted compiled data by track index. The returned buffer is
- * borrowed until the next call. Do not mutate it. */
-export function createColumnSampler(clip: RuntimeClip) {
-  metadata(clip);
-  const balanced = !!(clip[2] & BALANCED),
-    loop = !!(clip[2] & LOOP);
-  const [, duration, , , tracks, times, values, easings, cs] = clip;
+// Keep only immutable setup data on the clip. Cursor and output buffers
+// are local to each player so simultaneous reverse seeks cannot interfere.
+const plans = new WeakMap<
+  RuntimeClip,
+  { balanced: boolean; singles: Group[]; shared: Group[] }
+>();
+function plan(clip: RuntimeClip) {
+  const cached = plans.get(clip);
+  const balanced = !!(clip[2] & BALANCED);
+  if (cached?.balanced === balanced) return cached;
+  const [, , , , tracks, times, values, easings, cs] = clip;
   const curves = cs.map((c) => prepare(c, balanced ? "balanced" : "exact"));
   const solvers = easings.map((es) => es.map((i) => curves[i]));
-  const clocks = new Map<string, Group>(),
+  const clocks = new Map<number, Group>(),
     singles: Group[] = [],
     shared: Group[] = [];
   for (let i = 0; i < tracks.length; i++) {
     const [a, b, c] = tracks[i],
-      key = a + "/" + c;
+      key = a * easings.length + c;
     const g = clocks.get(key);
     if (g) (g.extra ??= []).push({ id: i, values: values[b] });
     else {
@@ -229,11 +369,27 @@ export function createColumnSampler(clip: RuntimeClip) {
       clocks.set(key, first);
     }
   }
-  for (const g of clocks.values()) (g.extra ? shared : singles).push(g);
+  for (const g of clocks.values()) {
+    heldEdges(g);
+    (g.extra ? shared : singles).push(g);
+  }
   const byStart = (a: Group, b: Group) => a.start - b.start;
   singles.sort(byStart);
   shared.sort(byStart);
-  const scratch = new Float64Array(tracks.length);
+  const result = { balanced, singles, shared };
+  plans.set(clip, result);
+  return result;
+}
+
+/** Sample trusted compiled data by track index. The returned buffer is
+ * borrowed until the next call. Do not mutate it. */
+export function createColumnSampler(clip: RuntimeClip) {
+  clip = decodeClip(clip);
+  const duration = clip[1],
+    loop = !!(clip[2] & LOOP);
+  const { singles, shared } = plan(clip);
+  const scratch = new Float64Array(clip[4].length);
+  const cursors = new Uint32Array(scratch.length);
   // NaN forces a full write on the first sample and after a failed mix.
   let previous = NaN;
   return function sample(time: number) {
@@ -246,17 +402,34 @@ export function createColumnSampler(clip: RuntimeClip) {
       // Keep a held value only if both samples are on the same side.
       if (hi < g.start) break;
       if (lo >= g.end) continue;
-      scratch[g.id] = single(g, t);
+      scratch[g.id] = single(g, t, cursors);
     }
     for (let i = 0; i < shared.length; i++) {
       const g = shared[i];
       if (hi < g.start) break;
       if (lo >= g.end) continue;
-      evaluateShared(g, t, scratch);
+      evaluateShared(g, t, scratch, cursors);
     }
     previous = t;
     return scratch;
   };
+}
+
+export function readPose(
+  row: RuntimeLayer,
+  scratch: Float64Array,
+  p: Pose["values"],
+) {
+  const mask = row[1];
+  // Set bits select consecutive references, in timing.props order.
+  let j = 2;
+  if (mask & 1) p.x = scratch[row[j++] as number];
+  if (mask & 2) p.y = scratch[row[j++] as number];
+  if (mask & 4) p.scaleX = scratch[row[j++] as number];
+  if (mask & 8) p.scaleY = scratch[row[j++] as number];
+  if (mask & 16) p.rotation = scratch[row[j++] as number];
+  if (mask & 32) p.opacity = scratch[row[j++] as number];
+  if (mask & 64) p.frame = scratch[row[j++] as number];
 }
 
 // Each sampler overwrites the same pose objects on every call.
@@ -267,18 +440,7 @@ export function createSampler(clip: RuntimeClip) {
   return function sample(time: number) {
     const scratch = columns(time);
     for (let i = 0; i < layers.length; i++) {
-      const row = layers[i],
-        mask = row[1],
-        p = poses[i].values;
-      // Set bits select consecutive references, in timing.props order.
-      let j = 2;
-      if (mask & 1) p.x = scratch[row[j++] as number];
-      if (mask & 2) p.y = scratch[row[j++] as number];
-      if (mask & 4) p.scaleX = scratch[row[j++] as number];
-      if (mask & 8) p.scaleY = scratch[row[j++] as number];
-      if (mask & 16) p.rotation = scratch[row[j++] as number];
-      if (mask & 32) p.opacity = scratch[row[j++] as number];
-      if (mask & 64) p.frame = scratch[row[j++] as number];
+      readPose(layers[i], scratch, poses[i].values);
     }
     return poses;
   };
@@ -294,7 +456,9 @@ export function bindSampler(
 ) {
   const sample = createSampler(clip);
   const apply = clip[3].map(([key]) => {
-    const writer = Object.hasOwn(writers, key) ? writers[key] : undefined;
+    const writer = Object.prototype.hasOwnProperty.call(writers, key)
+      ? writers[key]
+      : undefined;
     if (typeof writer !== "function")
       throw Error("missing motion writer for " + key);
     return writer;

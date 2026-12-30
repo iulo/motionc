@@ -1,5 +1,7 @@
+import { bindingSet } from "./bindings.js";
 import {
   clipInfo,
+  decodeClip,
   createColumnSampler,
   type RuntimeClip,
   type RuntimeLayer,
@@ -123,10 +125,10 @@ function frameWriter(
   if (typeof target.setFrame !== "function")
     throw Error("missing setFrame for " + key);
   const names =
-    options.frames && Object.hasOwn(options.frames, key)
+    options.frames && Object.prototype.hasOwnProperty.call(options.frames, key)
       ? options.frames[key]
       : undefined;
-  for (const id of clip[6][clip[4][index][1]]) {
+  for (const id of decodeClip(clip)[6][clip[4][index][1]]) {
     const name = names ? names[id] : id;
     if (
       (typeof name !== "string" && typeof name !== "number") ||
@@ -161,7 +163,10 @@ function writer(
     frame = next(64);
   const setFrame =
     frame < 0 ? undefined : frameWriter(clip, key, o, frame, options);
-  if (options.transforms && Object.hasOwn(options.transforms, key))
+  if (
+    options.transforms &&
+    Object.prototype.hasOwnProperty.call(options.transforms, key)
+  )
     return options.transforms[key](o, {
       key,
       x,
@@ -231,6 +236,21 @@ function writer(
   }
 }
 
+/** Bind or replace individual targets without resetting the playhead. */
+export function createPhaserBindings(
+  clip: RuntimeClip,
+  options: PhaserOptions = {},
+) {
+  return bindingSet(
+    clip,
+    createColumnSampler(clip),
+    (key, i, target: PhaserTarget) => {
+      if (!target) throw Error("missing Phaser target for " + key);
+      return writer(clip, clip[3][i], target, options);
+    },
+  );
+}
+
 /** Bind once, then supply absolute elapsed milliseconds from your own clock. */
 export function bindPhaser(
   clip: RuntimeClip,
@@ -240,7 +260,7 @@ export function bindPhaser(
   const sample = createColumnSampler(clip);
   const writes = clip[3].map((row) => {
     const key = row[0];
-    if (!Object.hasOwn(targets, key) || !targets[key])
+    if (!Object.prototype.hasOwnProperty.call(targets, key) || !targets[key])
       throw Error("missing Phaser target for " + key);
     return writer(clip, row, targets[key], options);
   });

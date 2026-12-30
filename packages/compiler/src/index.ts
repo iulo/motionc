@@ -8,3 +8,4 @@ export * from "./pack.js";
 export * from "./bind.js";
 export * from "./module.js";
 export { markedTracks } from "./markers.js";
+export { packClips } from "./collection.js";

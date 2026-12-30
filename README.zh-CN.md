@@ -157,6 +157,12 @@ npx @motionc/cli@latest skills install
 
 [采集](skills/motionc-capture/SKILL.md) · [绑定](skills/motionc-bind/SKILL.md) · [优化](skills/motionc-optimize/SKILL.md) · [验证](skills/motionc-verify/SKILL.md)
 
+## 动画集合和动态绑定
+
+源码版的 Exact 和 Balanced 均会[自动尝试无损压缩](docs/reference.md#automatic-runtime-compression)。直接把 JSON 传给配套的播放器或 Phaser 适配器即可。多个播放器复用同一个片段对象时只需解码一次。
+
+源码版支持[合并打包多个片段](docs/reference.md#clip-collections)，共享重复的时间戳，并对可精确还原的数值列使用整数编码。只有原始和压缩体积都减小时才切换编码。[动态绑定](docs/reference.md#dynamic-bindings-and-loop-ranges)支持组件中途加入并立即应用当前姿态，也可以用时间标记指定循环区间。
+
 ## 上线时带什么？
 
 应用加载编译好的 JSON，使用 `@motionc/runtime` 或 Phaser 适配器播放。CLI、设计源文件和目标清单留在开发环境。当前为 **0.8.0 预览版**，升级时请用配套的编译器重新生成动画。

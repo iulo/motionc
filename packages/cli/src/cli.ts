@@ -9,6 +9,8 @@ import { gzipSync } from "node:zlib";
 import { parseArgs } from "node:util";
 import {
   clipInfo,
+  packClips,
+  unpackClips,
   type RuntimeClip,
   bindUI,
   pack,
@@ -42,6 +44,8 @@ ${skillsHelp}
  import MOTION.json --format figma-dev
  bind FILE.json TARGETS.json [--precision exact|balanced] --format figma|figma-dev|ir [-o NEW.runtime.json] (report on stdout)
  pack FILE.json --format figma|figma-dev|ir -o NEW_DIR
+ pack-clips CLIPS.json [-o NEW.json]
+ unpack-clips COLLECTION.json [-o NEW.json]
  verify-pack FILE.json DIR --format figma|figma-dev|ir
  inspect IR.json --binding ID
  analyze IR.json
@@ -94,6 +98,8 @@ function run() {
     bind: ["format", "precision"],
     pack: ["format"],
     "verify-pack": ["format"],
+    "pack-clips": [],
+    "unpack-clips": [],
     inspect: ["binding"],
     import: css ? ["duration", "loop"] : ["format"],
     optimize: ["lossless", "trim-holds"],
@@ -165,6 +171,16 @@ function run() {
     return;
   }
   const read = (path: string) => readFileSync(path, "utf8");
+  if (cmd === "pack-clips" || cmd === "unpack-clips") {
+    const input = JSON.parse(read(file));
+    const result = cmd === "pack-clips" ? packClips(input) : unpackClips(input);
+    if (cmd === "unpack-clips" && Array.isArray(result))
+      for (const clip of result) expandRuntime(clip);
+    const json = JSON.stringify(result);
+    if (v.output) writeFileSync(v.output, json, { flag: "wx" });
+    else process.stdout.write(json);
+    return;
+  }
   function load(path: string) {
     const encoded = JSON.parse(read(path));
     const ir = Array.isArray(encoded)

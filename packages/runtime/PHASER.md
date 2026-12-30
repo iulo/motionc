@@ -212,3 +212,31 @@ and keep the original key values. To request the reference solver, pass
 `{ precision: "exact" }` to `prepareTrack`, `prepareTracks` or `bindTrackBatch`.
 For `createTrackBatch` and `sampleTrack`, pass options after the numeric fallback.
 For `trackEase`, pass them after the curve. Prepared tracks retain their precision.
+
+### Late targets
+
+Use `createPhaserBindings(clip, options)` if sprites load or get replaced
+while a clip plays. It takes the same frame maps and transforms as
+`bindPhaser`. Supply the clock and release targets when they leave the scene.
+
+```ts
+import { createPhaserBindings } from "@motionc/runtime/phaser";
+const player = createPhaserBindings(clip);
+player.seek(300);
+const detach = player.bind("dot", sprite); // immediately applies 300 ms
+player.seek(450);
+detach();
+player.dispose();
+```
+
+Each registration captures its own base transform. Restore the base pose
+before registering the same sprite again with a relative transform.
+
+When the sprite is owned exclusively by this binding, use
+`player.bind("dot", sprite, { write: "skipStatic" })` to skip redundant writes
+during compiler-identified holds. This also skips automatic frame repairs.
+If external code replaces a frame or resets the sprite, call
+`player.invalidate("dot")` before the next seek. For layout-dependent or
+side-effecting transforms keep the default `write: "always"`. Invalidation
+rewrites the current pose using the captured base transform. Rebind to
+capture a different base transform.

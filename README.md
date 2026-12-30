@@ -167,6 +167,18 @@ project. Use `--agent claude` for Claude Code. [Installation options](docs/refer
 
 [Capture](skills/motionc-capture/SKILL.md) · [Bind](skills/motionc-bind/SKILL.md) · [Optimize](skills/motionc-optimize/SKILL.md) · [Verify](skills/motionc-verify/SKILL.md)
 
+## Collections and late binding
+
+Exact and Balanced both [compress profitable runtime clips automatically](docs/reference.md#automatic-runtime-compression).
+Pass the JSON directly to the matching runtime or Phaser adapter.
+Reuse each parsed clip across players to decode it only once.
+
+In a source build, [pack runtime clips together](docs/reference.md#clip-collections)
+to share repeated timestamps and store reversible integer rows. The compiler
+keeps ordinary JSON arrays when packing would increase either size score.
+[Dynamic bindings](docs/reference.md#dynamic-bindings-and-loop-ranges) let
+new targets join a running animation at the current pose.
+
 ## What ships?
 
 Use the compiled JSON and `@motionc/runtime` or the Phaser adapter. Keep the

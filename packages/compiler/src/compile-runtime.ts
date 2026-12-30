@@ -1,3 +1,4 @@
+import { activity } from "./activity.js";
 import { markerMap } from "./marker-map.js";
 import { z } from "zod";
 import {
@@ -12,7 +13,14 @@ import { shareTracks } from "./optimize.js";
 import { verifyExact } from "./verify.js";
 import { deflateSync, strToU8 } from "fflate";
 import { projections } from "./precision.js";
-import { LOOP, BALANCED, validRuntimeFlags } from "@motionc/runtime";
+import { compressClip } from "./lossless.js";
+import {
+  LOOP,
+  BALANCED,
+  PACKED,
+  decodeClip,
+  validRuntimeFlags,
+} from "@motionc/runtime";
 import type { Precision, RuntimeClip, RuntimeLayer } from "@motionc/runtime";
 
 function pool<T>() {
@@ -67,19 +75,25 @@ export function buildRuntime(
   const normalized = parseIR(source);
   const original = shareTracks(normalized);
   const selected = precision === "balanced" ? selectBalanced(original) : null;
-  const clip = selected?.clip ?? encode(original, false);
+  const clip = selected?.clip ?? finish(original, false);
+  // Return the verified wire data so timestamps, events, markers and curves
+  // follow the same signed-zero convention as values when packed directly.
+  const wire: RuntimeClip = JSON.parse(JSON.stringify(clip));
   const check = verifyExact(
     selected?.timeline ?? normalized,
-    expandRuntime(JSON.parse(JSON.stringify(clip))),
+    expandRuntime(wire),
   );
   if (!check.ok) throw Error("runtime mismatch at " + check.mismatch);
-  return clip;
+  return wire;
 }
 
-// Score playback data only: marker names and events cannot change precision.
-function playbackBytes(clip: RuntimeClip) {
-  return strToU8(JSON.stringify(clip.slice(0, 9)));
+function finish(timeline: IR, balanced: boolean) {
+  const encoded = encode(timeline, balanced);
+  const ranges = activity(timeline);
+  if (ranges) encoded[9] = { ...encoded[9], a: ranges };
+  return compressClip(encoded);
 }
+
 // The gzip wrapper is fixed length. Pin a portable DEFLATE implementation
 // to keep compilation and verification deterministic across hosts.
 function selectBalanced(original: IR) {
@@ -87,18 +101,18 @@ function selectBalanced(original: IR) {
   let baselineBytes = Infinity;
   let bestSize: number | undefined;
   for (const timeline of projections(original)) {
-    const clip = encode(shareTracks(timeline), true);
+    const clip = finish(shareTracks(timeline), true);
     if (!best) {
       best = { timeline, clip };
       continue;
     }
     const size = (bytes: Uint8Array) => deflateSync(bytes, { level: 9 }).length;
     if (bestSize === undefined) {
-      const first = playbackBytes(best.clip);
+      const first = strToU8(JSON.stringify(best.clip));
       baselineBytes = first.length;
       bestSize = size(first);
     }
-    const bytes = playbackBytes(clip);
+    const bytes = strToU8(JSON.stringify(clip));
     if (bytes.length > baselineBytes) continue;
     const compressed = size(bytes);
     if (compressed < bestSize) {
@@ -116,7 +130,7 @@ function encode(ir: IR, balanced: boolean): RuntimeClip {
     curves = pool<Key[2]>();
   const tracks: RuntimeClip[4] = ir.tracks.map((keys) => [
     times.add(keys.map((k) => k[0])),
-    values.add(keys.map((k) => k[1])),
+    values.add(keys.map((k) => (k[1] === 0 ? 0 : k[1]))),
     easings.add(keys.map((k) => curves.add(k[2]))),
   ]);
   rank(times.data, tracks, 0);
@@ -194,13 +208,17 @@ const schema = z.tuple([
         .min(1)
         .optional(),
       m: markerMap.optional(),
+      a: z.array(z.array(z.number().nonnegative()).nullable()).optional(),
     })
-    .refine((meta) => !!(meta.e || meta.m))
+    .refine((meta) => !!(meta.e || meta.m || meta.a))
     .optional(),
 ]);
 
 // Offline only. Validate the wire format before checking timeline semantics.
 export function expandRuntime(input: unknown): IR {
+  // Validate the actual wire input even when the caller has sampled it before.
+  if (Array.isArray(input) && typeof input[2] === "number" && input[2] & PACKED)
+    input = decodeClip(input.slice() as RuntimeClip);
   const [, d, flags, rows, refs, times, values, easings, curves, metadata] =
     schema.parse(input);
   const { e: events = [], m: markers } = metadata ?? {};
@@ -229,7 +247,7 @@ export function expandRuntime(input: unknown): IR {
       throw Error("invalid layer tail");
     return { binding, id, channels };
   });
-  return parseIR({
+  const ir = parseIR({
     version: 1,
     duration: d,
     loop: !!(flags & LOOP),
@@ -239,6 +257,12 @@ export function expandRuntime(input: unknown): IR {
     layers,
     tracks,
   });
+  if (
+    metadata?.a &&
+    JSON.stringify(activity(ir)) !== JSON.stringify(metadata.a)
+  )
+    throw Error("activity ranges do not match tracks");
+  return ir;
 }
 
 /** Compare decoded keys to the deterministic balanced projection. */

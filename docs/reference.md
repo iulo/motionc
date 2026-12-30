@@ -73,6 +73,177 @@ exactness checks. `clipInfo(clip)` returns durationMs, loop, precision, events a
 `bindSampler(clip, writers)` resolves all callbacks before the first draw.
 Both are exported from `@motionc/runtime`.
 
+## Upgrading to 0.9
+
+Upgrade the compiler, CLI, adapters and runtime together. Rebuild the
+runtime assets from their sources before deploying. This preview validates
+activity ranges against the current step boundaries only. The runtime
+expects trusted compiler output. Validate assets from external sources
+with the matching compiler before loading them.
+
+Use `write: "skipStatic"` for eligible writers. Omitting the option keeps
+the default `"always"` behavior.
+
+## Automatic runtime compression
+
+Both precision modes first choose their playback values, then test lossless
+storage for each clip. This applies to `buildRuntime`, CLI runtime builds,
+capture, binding and the Vite plugin. No extra option or decompression call
+is required. Use the same release for compilation and playback. Earlier
+players reject the new flag.
+
+The compiler compares literal columns, differences of indices into a sorted
+time dictionary, reversible scaled integers and the combination. It never
+subtracts fractional timestamps. A scaled row is used only when every value
+survives the exact inverse operation. The selected JSON is parsed, decoded
+and verified against the timeline before it is returned.
+
+Current selection reserves at least 1536 UTF-8 bytes and 768 level-9
+DEFLATE bytes for the shared decoder. To limit work on large columns,
+it also requires at least one raw byte and one quarter of a compressed
+byte saved per restored number. These are build-time estimates. Measure
+startup and memory on target hardware, especially for many short-lived
+clips. The runtime includes decoder code even when a clip stays plain.
+
+`createSampler`, `createColumnSampler`, `createTrackReader`, dynamic bindings
+and Phaser bindings decode only at setup. Reuse the same parsed clip object
+to share restored columns across playback instances. Their clocks remain
+independent. Treat clips and decoded data as immutable. Code that directly
+reads numeric columns can call `decodeClip(clip)` once. The cache is weakly
+keyed by the original clip and retains both representations while it lives.
+
+## Clip collections
+
+For additional cross-clip sharing, the optional `pack-clips` command takes a JSON array of compiled runtime
+clips. Keep clips that load together in one collection. Preserve their
+order and keep your own names or IDs outside the collection.
+
+```sh
+mc pack-clips clips.json -o collection.json
+mc unpack-clips collection.json -o restored.json
+```
+
+Both commands also write to stdout if you omit `-o`. Output paths must be
+new. This operation preserves runtime data, including existing precision
+modes. Unpacking restores ordinary columns and removes storage flags. Use the archive commands instead if you need the original file bytes.
+
+```js
+// Build
+import { packClips } from "@motionc/compiler";
+const text = JSON.stringify(packClips([introClip, sparkleClip]));
+
+// Load once
+import { unpackClips, createSampler } from "@motionc/runtime";
+const clips = unpackClips(JSON.parse(text));
+const first = createSampler(clips[0]);
+const second = createSampler(clips[0]); // independent clock and scratch buffer
+```
+
+The compiler compares a shared time dictionary, reversible integer rows
+and their combination. A row is eligible only if every integer is safe
+and `Math.fround(q / s) / u` restores the corresponding value exactly.
+Other rows keep their original numbers. The input must be JSON-safe.
+`buildRuntime` returns the verified JSON representation, normalizing signed
+zeros throughout the clip. You can pass this result directly to `packClips`.
+For externally supplied arrays, non-finite numbers and negative zero are
+rejected before encoding because
+ordinary JSON serialization would change them.
+
+The result is either the original list or a versioned `mc-pack` object.
+The compiler picks the smallest level-9 DEFLATE candidate that also beats
+the original list in compact UTF-8 bytes, then decodes the serialized result
+and checks it against the input. Short or dissimilar lists often stay plain.
+Compare the final asset and the cost of including the decoder in your bundle.
+Other compressors may choose a different winner.
+
+Pass either representation to `unpackClips`. It expects trusted compiler
+output, checks the envelope and compact fields, and shares unchanged arrays.
+Treat returned clips as read-only. For external files use `unpack-clips`
+offline to validate the expanded timelines before distribution.
+
+For a collection whose clips are rarely used together, call
+`const reader = createClipReader(JSON.parse(text))` from `@motionc/runtime`.
+The file is parsed up front, but `reader.get(index)` restores and caches
+just that clip. Valid indices run from 0 to `reader.length - 1`.
+Discard the reader when the collection is unloaded. Use separate samplers
+for concurrent playback of the same clip.
+
+## Dynamic bindings and loop ranges
+
+Use `bindSampler` for a fixed set of targets. Use `createBindings` for
+targets that appear, disappear or get reused during playback.
+
+```js
+import { createBindings, createLoopClock } from "@motionc/runtime";
+const player = createBindings(clip);
+const clock = createLoopClock(clip, "idleStart", "idleEnd");
+player.seek(clock(1200));
+const detach = player.bind("icon", ({ opacity }) => {
+  icon.style.opacity = String(opacity ?? 1);
+}); // applies the current pose immediately
+player.seek(clock(1230));
+detach();
+player.dispose();
+```
+
+`bind` replaces one writer. Its cleanup only detaches that registration,
+even if the replacement uses the same function. `unbind(key)` removes the
+current writer. Before the first seek, registration does not write.
+Unbound layers are skipped. By default each seek writes all bound layers
+in source order, even when values are unchanged. Read borrowed values synchronously.
+A writer may invalidate, unbind or dispose during its first call, including
+the immediate call on a late bind. It must not call bind or seek recursively.
+If the first write throws, the previous writer is restored unless the slot
+was explicitly removed or the player was disposed. A failed seek leaves
+earlier writes in place. Resolve the error and repeat the same seek to
+synchronize all bound targets.
+Disposal releases all writers and rejects future binds and seeks. The host
+must cancel stale asynchronous requests before binding their results.
+
+`createLoopClock(clip, from, to = clip[1])` accepts milliseconds or the names
+of time markers. It returns a pure time mapper. Negative input clamps to
+zero. The intro plays once, then the half-open interval [from, to) repeats.
+For example, [1000, 2000) maps 2030 to 1030, also after a seek. The range
+must be nonempty and inside the clip. The host owns scheduling, stopping
+and event delivery. Pass only time markers, since markers can also hold
+property values.
+
+### Skip writes during holds
+
+Use `{ write: "skipStatic" }` on individual registrations whose output depends
+only on their sampled channels. The default is `"always"`. Keep the default
+for callbacks that drive other effects, depend on live layout or observe
+a parent changing each frame.
+
+```ts
+const player = createBindings(clip);
+player.bind("glow", drawGlow, { write: "skipStatic" });
+player.bind("label", updateLabel);
+player.seek(elapsedMs);
+player.invalidate("glow"); // external reset, write again on the next seek
+player.seek(elapsedMs);
+```
+
+`invalidate()` marks all targets. Binding or replacing a target applies the
+current pose immediately after a seek. The first seek, rewinds, loop wraps
+and crossing a changing interval write the destination even if playback
+skipped over that interval. A static hint skips pose copying and dispatch
+for that binding. When no writer is due, dynamic bindings also skip column
+sampling. A target bound during a hold receives the latest seek time.
+Fixed bindings and direct samplers keep their existing behavior.
+
+The compiler scores each candidate with its optional activity table. Each
+entry corresponds to one layer in order. A flat list of start/end pairs
+describes possible changes in milliseconds. A pair with identical times
+represents a jump. An empty list denotes a constant layer. A null entry
+or missing table requests ordinary writes. The compiler counts holds of
+at least 100 ms, omitting hints below 25% held time per layer and below
+25% estimated skips across the clip. For step curves with up to eight
+steps at least 100 ms apart, it isolates the jumps using the sampler's
+floating-point convention. Denser steps stay active. These are conservative
+hints, so some identical values will still be written. Keys and their indices are
+unchanged. Deploy the matching runtime before distributing these clips.
+
 ## Precision
 
 `build --target runtime`, `bind` and `capture` accept `--precision balanced`
@@ -91,7 +262,8 @@ argument of `bindUI`, `bindTimeline` or `compileCapture(input, expected, options
   A track keeps its finer values if the shorter version exceeds its budget
   or merges adjacent values that were distinct at the finer precision.
 
-  The compiler compares up to four complete encodings. Shorter decimals
+  The compiler compares up to four complete encodings including activity,
+  markers, events and lossless compression. Shorter decimals
   must reduce the DEFLATE score (fflate level 9) without increasing raw
   JSON bytes relative to the initial rounding. Actual transfer savings
   depend on the compressor and bundling. This search runs only at build
@@ -209,11 +381,19 @@ assets together.
 ```
 
 Duration is positive and may include fractional milliseconds. The required
-integer `flags` uses bit 0 for looping and bit 1 for balanced precision.
-Values 0 and 1 select exact, 2 and 3 select balanced. Other bits are reserved
-and rejected. Optional metadata holds ordered events (`e`) and marker
-constants (`m`). Rebuild older clips with signed durations or precision
-metadata from source before upgrading the player.
+integer `flags` uses bit 0 for looping, bit 1 for balanced precision and bit 2
+for lossless storage. All other bits are rejected. Metadata holds ordered
+events (`e`), marker constants (`m`) and optional activity ranges (`a`).
+Bit 2 requires at least one of a time dictionary (`t`), scaled-row
+descriptors (`s`) or indexed activity ranges (`i`). An indexed table
+replaces `a` when it saves both raw and DEFLATE bytes. Each endpoint is
+a zero-based index into the concatenated time columns of its own layer,
+in channel order. The player restores times before resolving indices and
+checks that the range pairs are ordered and within the clip duration.
+The compiler checks that the schedule agrees with the actual keys. With `t`, sum index deltas
+starting from zero in each time row and look up the original timestamps.
+Each `[row, scale, unit]` in `s` restores the indicated value row with
+`Math.fround(integer / scale) / unit`. Unlisted rows are literal.
 
 ```ts
 const { durationMs, loop, precision, events, markers } = clipInfo(clip);
@@ -239,7 +419,11 @@ The compiler assigns short numeric indices to frequently used rows when this
 reduces the number of decimal digits. Pool indices are local to an asset.
 Resolve a binding and its channel again after rebuilding. Tracks with the
 same time and easing columns share interval lookup and eased progress within
-a sampler. Seeking backward or across a loop does not require replay.
+a sampler. Instances using the same immutable clip share prepared timing
+groups and binding indices through weak caches. Cursors, writer registrations
+and result buffers are private to each instance. At setup the sampler finds the common leading and trailing holds
+of each group. It reuses the last output during these holds only while
+every column in the group is constant. Seeking backward or across a loop does not require replay.
 
 Use the track reader to drive one property or inspect its original keys.
 It reads columns directly. Only requested key tuples are built and cached.

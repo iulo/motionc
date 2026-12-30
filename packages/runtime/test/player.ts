@@ -155,3 +155,71 @@ test("a failed sample cannot leave partially updated held values", () => {
   assert.throws(() => read(50), /sample overflow/);
   assert.equal(read(0)[0], 1);
 });
+
+test("shared clock edges use the union of column changes without editing keys", () => {
+  const clip: import("@motionc/runtime").RuntimeClip = [
+    "mc",
+    100,
+    0,
+    [],
+    [
+      [0, 0, 0],
+      [0, 1, 0],
+      [0, 2, 0],
+      [0, 3, 0],
+    ],
+    [[0, 10, 20, 40, 50, 60, 70, 100]],
+    [
+      [1, 1, 1, 2, 2, 2, 2, 2],
+      [0, 0, 1, 1, 1, 1, 1, 1],
+      [3, 3, 3, 3, 3, 4, 4, 4],
+      [9, 9, 9, 9, 9, 9, 9, 9],
+    ],
+    [[0, 0, 0, 0, 0, 0, 0, 0]],
+    ["linear"],
+  ];
+  const sample = createColumnSampler(clip);
+  const readers = clip[4].map((_, i) => createTrackReader(clip, i));
+  for (const t of [
+    2, 3, 10, 15, 20, 39, 42, 58, 60, 62, 98, 100, 3, 80, 10, 0,
+  ]) {
+    assert.deepEqual(
+      [...sample(t)],
+      readers.map((r) => r.sample(t)),
+    );
+  }
+  assert.equal(readers[0].length, 8);
+});
+
+test("reused sampler plans isolate cursors, output buffers and precision", () => {
+  const clip: import("@motionc/runtime").RuntimeClip = [
+    "mc",
+    100,
+    4,
+    [["x", 3, 0, 1]],
+    [
+      [0, 0, 0],
+      [0, 1, 0],
+    ],
+    [[0, 20, 20, 45, 70, 100]],
+    [
+      [1, 1, 2, 5, 7, 7],
+      [6, 6, 5, 10, 11, 11],
+    ],
+    [[0, 0, 0, 0, 0, 0]],
+    ["ease-in"],
+    { i: [[1, 4]] },
+  ];
+  const first = createColumnSampler(clip),
+    other = createColumnSampler(clip);
+  const borrowed = first(26.53);
+  const original = Array.from(borrowed);
+  for (const t of [0, 40, 70, 100, 69, 200, -1]) other(t);
+  assert.deepEqual([...borrowed], original);
+  clip[2] |= 2;
+  const balanced = createColumnSampler(clip);
+  const fresh = createColumnSampler(structuredClone(clip));
+  for (const t of [100, 20, 32.333, 44, 62, 1])
+    assert.deepEqual([...balanced(t)], [...fresh(t)]);
+  assert.deepEqual([...first(26.53)], original);
+});

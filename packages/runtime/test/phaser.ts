@@ -4,7 +4,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { createColumnSampler, createSampler } from "../dist/index.js";
-import { bindPhaser, play, relativeTransform } from "../dist/phaser.js";
+import {
+  bindPhaser,
+  createPhaserBindings,
+  play,
+  relativeTransform,
+} from "../dist/phaser.js";
 
 function clip(mask: number, loop = false): RuntimeClip {
   const ids = Array.from({ length: 7 }, (_, i) => i).filter(
@@ -225,4 +230,44 @@ test("a horizontal reveal crops source pixels without stretching", () => {
     assert.deepEqual(dot.rect, [2, 3, width, 8]);
     assert.equal(dot.scaleX, 1);
   }
+});
+
+test("legacy engines resolve only own Phaser targets without Object.hasOwn", () => {
+  const original = Object.hasOwn;
+  try {
+    Reflect.deleteProperty(Object, "hasOwn");
+    const dot = sprite();
+    assert.throws(() => bindPhaser(clip(1), Object.create({ dot })), /missing/);
+    bindPhaser(clip(1), { dot }, { transforms: {} })(50);
+    assert.equal(dot.x, 4);
+  } finally {
+    Object.defineProperty(Object, "hasOwn", {
+      value: original,
+      writable: true,
+      configurable: true,
+    });
+  }
+});
+
+test("late Phaser targets capture separate base transforms and ignore stale cleanup", () => {
+  const first = sprite(),
+    second = sprite();
+  first.x = 100;
+  second.x = 200;
+  const player = createPhaserBindings(clip(1), {
+    transforms: { dot: relativeTransform() },
+  });
+  player.seek(50);
+  const detach = player.bind("dot", first);
+  assert.equal(first.x, 104);
+  player.bind("dot", second);
+  assert.equal(second.x, 204);
+  detach();
+  player.seek(0);
+  assert.equal(first.x, 104);
+  assert.equal(second.x, 201);
+  player.unbind("dot");
+  player.seek(100);
+  assert.equal(second.x, 201);
+  player.dispose();
 });
