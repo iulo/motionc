@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.1](https://github.com/iulo/motionc/compare/v0.9.0...v0.9.1) (2026-12-30)
+
+### Performance Improvements
+
+* **runtime:** sample full-length linear tracks directly when clocks rarely repeat ([a5f50f2](https://github.com/iulo/motionc/commit/a5f50f287d86026bcb38cd96967c2ceb0d2eb19b))
+
 ## [0.9.0](https://github.com/iulo/motionc/compare/v0.8.0...v0.9.0) (2026-12-30)
 
 ### Features

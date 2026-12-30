@@ -182,7 +182,7 @@ new targets join a running animation at the current pose.
 ## What ships?
 
 Use the compiled JSON and `@motionc/runtime` or the Phaser adapter. Keep the
-CLI, design source and mapping files in development. **0.9.0 preview** ·
+CLI, design source and mapping files in development. **0.9.1 preview** ·
 Rebuild clips with the matching compiler when upgrading.
 
 Exact verification covers imported keyframes, curves, bindings and events.
