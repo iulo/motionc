@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.0](https://github.com/iulo/motionc/compare/v0.8.0...v0.9.0) (2026-12-30)
+
+### Features
+
+* compress motion clips and support dynamic bindings with skipStatic ([36e36ed](https://github.com/iulo/motionc/commit/36e36ed7569bc47f699c1484c3135b8a061f94db))
+
 ## [0.8.0](https://github.com/iulo/motionc/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 ### Features
