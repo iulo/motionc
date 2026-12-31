@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.1](https://github.com/iulo/motionc/compare/v0.10.0...v0.10.1) (2026-12-31)
+
+### Bug Fixes
+
+* **skills:** avoid repeated rounding and check property ownership before skipping writes ([056278e](https://github.com/iulo/motionc/commit/056278e55f6afc057750187726166d0a8733730a))
+
 ## [0.10.0](https://github.com/iulo/motionc/compare/v0.9.1...v0.10.0) (2026-12-31)
 
 ### Features
