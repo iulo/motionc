@@ -23,11 +23,23 @@ motionc verify ir.json clip.json --exact
 - For host-owned static data, validate literal keys and compile with `emitTrackList` or `emitTrackModule` from `@motionc/compiler`. Preserve custom labels, duplicate times and missing easing. Keep dynamic expressions in the application. Treat shared rows as read-only. Use `indexedKey` for occasional reads. Profile frequent full-row access before migrating it.
 - Supply the existing blend function and local milliseconds. Check curve sampling against the source, including flat tangents and endpoints. Prepare once per curve. Include table memory and setup time in the comparison.
 
+## Preserve precision during upgrades
+
+Prefer the original capture or unrounded IR. Build each candidate from that same source. A Balanced clip can already contain rounded keys. Rebuilding it with Balanced can round them again, even when the new build passes its own precision check.
+
+If only a deployed clip remains, keep a copy and record its precision with `motionc analyze previous.json`. For a storage-only migration, run `motionc verify previous.json candidate.json --exact` with a CLI that reads both formats. This checks resolved keys and metadata. Also compare the playback precision and sample both players at identical times. An Exact rebuild preserves the available key values but can change the easing solver. If keys, precision or required samples differ, retain the previous asset and matching player until the difference is resolved.
+
 ## Evaluate sparse playback
 
 Build with a matching CLI and runtime. Eligible clips in both precision modes automatically include 256 ms sampling windows. This is a scheduling interval. Keep the original playback clock and frame cadence. Treat the clip, plan and decoded columns as immutable. Regenerate from the source to change them.
 
-Measure clips with long holds or staggered layers separately from dense motion. Benchmark the existing writer policy first. For idempotent targets also try dynamic bindings with `write: "skipStatic"` as described in motionc-bind. Fixed writers still run on every seek. Include any increase in JSON, shared player size, parsing, setup and memory when reporting a playback gain.
+Choose the write policy per binding by tracing every property the callback writes, including visibility, frame and crop. Use dynamic bindings as described in motionc-bind.
+
+- Try `write: "skipStatic"` when the animation owns all those properties and repeating a pose has no side effects. An isolated decorative glow is a typical candidate.
+- Keep `write: "always"` if ownership is uncertain, any property is shared, or the result depends on changing layout or other state. For example, a pulse added to opacity each frame needs the base opacity restored first.
+- After an occasional external reset of an otherwise isolated target, call `player.invalidate(key)` before the next seek. Rebind if the base transform changed.
+
+Compare final target state with `always` across holds, resets, reverse seeks and loop wraps. Keep `always` if the states diverge. Fixed writers still run on every seek. Benchmark the existing policy first and measure sparse clips separately from dense motion. Include JSON, shared player size, parsing, setup and memory in the comparison.
 
 ## Measure the final build
 
