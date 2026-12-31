@@ -182,7 +182,7 @@ new targets join a running animation at the current pose.
 ## What ships?
 
 Use the compiled JSON and `@motionc/runtime` or the Phaser adapter. Keep the
-CLI, design source and mapping files in development. **0.9.1 preview** ·
+CLI, design source and mapping files in development. **0.10.0 preview** ·
 Rebuild clips with the matching compiler when upgrading. Larger clips with
 long holds may include a 256 ms sampling plan. It adds JSON to reduce work
 per frame while preserving key times and values.

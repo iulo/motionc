@@ -73,7 +73,7 @@ For playback alone, run the following from the consuming project, replacing
 the path with your checkout.
 
 ```sh
-npm install /path/to/motionc/dist/packages/motionc-runtime-0.9.1.tgz
+npm install /path/to/motionc/dist/packages/motionc-runtime-0.10.0.tgz
 ```
 
 The runtime archive also contains the Phaser adapter.

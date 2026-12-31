@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.0](https://github.com/iulo/motionc/compare/v0.9.1...v0.10.0) (2026-12-31)
+
+### Features
+
+* **runtime:** compile 256 ms sampling and writer windows for sparse clips ([734d103](https://github.com/iulo/motionc/commit/734d103b2c303d113a8ab81159a04aac630be085))
+
 ## [0.9.1](https://github.com/iulo/motionc/compare/v0.9.0...v0.9.1) (2026-12-30)
 
 ### Performance Improvements
