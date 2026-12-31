@@ -15,6 +15,7 @@
   "exports": {
     "./phaser": "./dist/phaser.js",
     ".": "./dist/index.js",
+    "./windows": "./dist/windows.js",
     "./timing": "./dist/timing.js"
   },
   "scripts": {

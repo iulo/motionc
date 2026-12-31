@@ -183,7 +183,9 @@ new targets join a running animation at the current pose.
 
 Use the compiled JSON and `@motionc/runtime` or the Phaser adapter. Keep the
 CLI, design source and mapping files in development. **0.9.1 preview** ·
-Rebuild clips with the matching compiler when upgrading.
+Rebuild clips with the matching compiler when upgrading. Larger clips with
+long holds may include a 256 ms sampling plan. It adds JSON to reduce work
+per frame while preserving key times and values.
 
 Exact verification covers imported keyframes, curves, bindings and events.
 Layout, assets, pivots and rendering stay in your app. Check the result on

@@ -38,6 +38,8 @@ export type RuntimeClip = [
   easings: number[][],
   curves: Curve[],
   metadata?: {
+    p?: string[];
+    w?: string[];
     a?: (number[] | null)[];
     i?: (number[] | null)[];
     e?: ClipEvent[];
@@ -68,6 +70,8 @@ function metadata(clip: RuntimeClip) {
         Array.isArray(meta) ||
         Object.keys(meta).some(
           (key) =>
+            key !== "p" &&
+            key !== "w" &&
             key !== "i" &&
             key !== "a" &&
             key !== "e" &&
@@ -75,6 +79,12 @@ function metadata(clip: RuntimeClip) {
             key !== "t" &&
             key !== "s",
         ) ||
+        ((meta.p !== undefined || meta.w !== undefined) &&
+          (!(meta.a || meta.i) ||
+            !Array.isArray(meta.p) ||
+            !Array.isArray(meta.w) ||
+            meta.p.length !== Math.floor(clip[1] / WINDOW_MS) + 1 ||
+            meta.w.length !== meta.p.length)) ||
         (meta.i !== undefined &&
           (meta.a !== undefined ||
             !Array.isArray(meta.i) ||
@@ -188,8 +198,45 @@ export function trackIndex(clip: RuntimeClip, binding: string, prop: Prop) {
   return -1;
 }
 
-type Column = { id: number; values: number[] };
-type Group = Column & {
+export const WINDOW_MS = 256;
+export const WINDOW_BASE = 35;
+
+// Each delta list starts at index zero. Only its first delta may be zero.
+// The compiler separately verifies membership against the source columns.
+function checkList(
+  row: string,
+  start: number,
+  end: number,
+  limit: number,
+  shift: number,
+) {
+  let index = 0;
+  for (let i = start; i < end; i++) {
+    const delta = (row.charCodeAt(i) - WINDOW_BASE) >> shift;
+    index += delta;
+    if (delta < 0 || (i > start && delta === 0) || index >= limit)
+      throw Error("invalid window index");
+  }
+}
+
+function checkWindows(clip: RuntimeClip, singles: number, shared: number) {
+  const meta = clip[9];
+  if (!meta?.p) return;
+  for (let k = 0; k < meta.p.length; k++) {
+    const row = meta.p[k],
+      writers = meta.w![k];
+    if (typeof row !== "string" || !row || typeof writers !== "string")
+      throw Error("invalid window row");
+    const end = 1 + row.charCodeAt(0) - WINDOW_BASE;
+    if (end < 1 || end > row.length) throw Error("invalid window split");
+    checkList(row, 1, end, singles, 0);
+    checkList(row, end, row.length, shared, 0);
+    checkList(writers, 0, writers.length, clip[3].length, 1);
+  }
+}
+
+export type Column = { id: number; values: number[] };
+export type Group = Column & {
   times: number[];
   solvers: ReturnType<typeof prepare>[];
   start: number;
@@ -351,7 +398,7 @@ type Plan = { balanced: boolean } & (
   | { singles: Group[]; shared: Group[] }
 );
 const plans = new WeakMap<RuntimeClip, Plan>();
-function plan(clip: RuntimeClip) {
+export function plan(clip: RuntimeClip) {
   const cached = plans.get(clip);
   const balanced = !!(clip[2] & BALANCED);
   if (cached?.balanced === balanced) return cached;
@@ -392,9 +439,10 @@ function plan(clip: RuntimeClip) {
     heldEdges(g);
     (g.extra ? shared : singles).push(g);
   }
-  const byStart = (a: Group, b: Group) => a.start - b.start;
+  const byStart = (a: Group, b: Group) => a.start - b.start || a.id - b.id;
   singles.sort(byStart);
   shared.sort(byStart);
+  checkWindows(clip, singles.length, shared.length);
   const result = { balanced, singles, shared };
   plans.set(clip, result);
   return result;
@@ -433,8 +481,32 @@ export function createColumnSampler(clip: RuntimeClip) {
   const { singles, shared } = prepared;
   // NaN forces a full write on the first sample and after a failed mix.
   let previous = NaN;
+  const bins = clip[9]?.p;
   return function sample(time: number) {
     const t = clipTime(duration, loop, time);
+    // The previous scratch is usable only inside the same window. A failed
+    // interpolation leaves previous as NaN so a retry fills every column.
+    if (
+      bins &&
+      Math.floor(previous / WINDOW_MS) === Math.floor(t / WINDOW_MS)
+    ) {
+      previous = NaN;
+      const row = bins[Math.floor(t / WINDOW_MS)];
+      const cut = row.charCodeAt(0) - WINDOW_BASE;
+      let index = 0;
+      for (let i = 1; i <= cut; i++) {
+        index += row.charCodeAt(i) - WINDOW_BASE;
+        const g = singles[index];
+        scratch[g.id] = single(g, t, cursors);
+      }
+      index = 0;
+      for (let i = cut + 1; i < row.length; i++) {
+        index += row.charCodeAt(i) - WINDOW_BASE;
+        evaluateShared(shared[index], t, scratch, cursors);
+      }
+      previous = t;
+      return scratch;
+    }
     const lo = Math.min(previous, t),
       hi = Math.max(previous, t);
     previous = NaN;

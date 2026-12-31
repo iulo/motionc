@@ -23,6 +23,12 @@ motionc verify ir.json clip.json --exact
 - For host-owned static data, validate literal keys and compile with `emitTrackList` or `emitTrackModule` from `@motionc/compiler`. Preserve custom labels, duplicate times and missing easing. Keep dynamic expressions in the application. Treat shared rows as read-only. Use `indexedKey` for occasional reads. Profile frequent full-row access before migrating it.
 - Supply the existing blend function and local milliseconds. Check curve sampling against the source, including flat tangents and endpoints. Prepare once per curve. Include table memory and setup time in the comparison.
 
+## Evaluate sparse playback
+
+Build with a matching CLI and runtime. Eligible clips in both precision modes automatically include 256 ms sampling windows. This is a scheduling interval. Keep the original playback clock and frame cadence. Treat the clip, plan and decoded columns as immutable. Regenerate from the source to change them.
+
+Measure clips with long holds or staggered layers separately from dense motion. Benchmark the existing writer policy first. For idempotent targets also try dynamic bindings with `write: "skipStatic"` as described in motionc-bind. Fixed writers still run on every seek. Include any increase in JSON, shared player size, parsing, setup and memory when reporting a playback gain.
+
 ## Measure the final build
 
 Build both variants with the same targets, minifier, assets and feature flags. Pass the two actual deployment roots to the bundled helper, relative to this skill directory.

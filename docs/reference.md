@@ -73,11 +73,11 @@ exactness checks. `clipInfo(clip)` returns durationMs, loop, precision, events a
 `bindSampler(clip, writers)` resolves all callbacks before the first draw.
 Both are exported from `@motionc/runtime`.
 
-## Upgrading to 0.9
+## Upgrading to 0.10
 
 Upgrade the compiler, CLI, adapters and runtime together. Rebuild the
-runtime assets from their sources before deploying. This preview validates
-activity ranges against the current step boundaries only. The runtime
+runtime assets from their sources before deploying. Players before 0.10 reject clips
+with window plans. Publish the matching player before replacing hosted JSON. The runtime
 expects trusted compiler output. Validate assets from external sources
 with the matching compiler before loading them.
 
@@ -224,7 +224,10 @@ player.invalidate("glow"); // external reset, write again on the next seek
 player.seek(elapsedMs);
 ```
 
-`invalidate()` marks all targets. Binding or replacing a target applies the
+`invalidate()` marks all targets. During a writer callback, pending targets
+can still be refreshed in the current pass. Targets already visited will
+refresh on the next seek. A writer is called at most once per seek.
+Binding or replacing a target applies the
 current pose immediately after a seek. The first seek, rewinds, loop wraps
 and crossing a changing interval write the destination even if playback
 skipped over that interval. A static hint skips pose copying and dispatch
@@ -232,7 +235,7 @@ for that binding. When no writer is due, dynamic bindings also skip column
 sampling. A target bound during a hold receives the latest seek time.
 Fixed bindings and direct samplers keep their existing behavior.
 
-The compiler scores each candidate with its optional activity table. Each
+The compiler scores each candidate including its activity table and any window plan. Each
 entry corresponds to one layer in order. A flat list of start/end pairs
 describes possible changes in milliseconds. A pair with identical times
 represents a jump. An empty list denotes a constant layer. A null entry
@@ -263,7 +266,7 @@ argument of `bindUI`, `bindTimeline` or `compileCapture(input, expected, options
   or merges adjacent values that were distinct at the finer precision.
 
   The compiler compares up to four complete encodings including activity,
-  markers, events and lossless compression. Shorter decimals
+  window plans, markers, events and lossless compression. Shorter decimals
   must reduce the DEFLATE score (fflate level 9) without increasing raw
   JSON bytes relative to the initial rounding. Actual transfer savings
   depend on the compressor and bundling. This search runs only at build
@@ -384,6 +387,17 @@ Duration is positive and may include fractional milliseconds. The required
 integer `flags` uses bit 0 for looping, bit 1 for balanced precision and bit 2
 for lossless storage. All other bits are rejected. Metadata holds ordered
 events (`e`), marker constants (`m`) and optional activity ranges (`a`).
+Eligible clips also carry two arrays of strings, sampling windows (`p`)
+and writer windows (`w`). Both arrays have one entry per 256 ms, including
+an entry at the exact end if duration is a multiple of 256. These hints
+are independent of bit 2. Each code unit stores an integer plus 35.
+A sampling row starts with the single-clock count, followed by sorted
+index deltas for those clocks and then for shared clocks. Indices restart
+at zero for each list. Both lists use the runtime's group order by first
+change, then first track index. A writer row stores sorted layer index
+deltas doubled, with one added for layers active throughout the window.
+The compiler reconstructs both tables when validating a clip offline.
+
 Bit 2 requires at least one of a time dictionary (`t`), scaled-row
 descriptors (`s`) or indexed activity ranges (`i`). An indexed table
 replaces `a` when it saves both raw and DEFLATE bytes. Each endpoint is
@@ -424,6 +438,18 @@ groups and binding indices through weak caches. Cursors, writer registrations
 and result buffers are private to each instance. At setup the sampler finds the common leading and trailing holds
 of each group. It reuses the last output during these holds only while
 every column in the group is constant. Seeking backward or across a loop does not require replay.
+
+For clips with activity hints and at least 24 clock groups, the compiler
+precomputes a 256 ms sampling plan for the generic
+and Phaser players. It skips plans for clips longer than 60 seconds or
+with more than 16,000 tracks or layers. This trades extra JSON for less
+work per seek. The window length does not change sampling precision.
+The first sample and transitions between windows use the normal group
+scan. Within one window the sampler only visits groups that can change.
+Dynamic bindings can also skip scanning inactive writers on forward
+seeks when every scheduled layer opts into `skipStatic`. Invalidation,
+rewinds and wraps restore the full writer check. The default `always`
+policy still writes every bound target.
 
 For full-duration linear motion with few shared time columns and no activity
 table, the player selects a direct loop at setup. It pairs each track's times

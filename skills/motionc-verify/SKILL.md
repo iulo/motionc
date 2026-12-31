@@ -17,6 +17,12 @@ Invoke the installed motionc CLI or a built checkout's `node packages/cli/dist/c
 
 Exercise starts, ends, both sides of every transition, coincident times, loop boundaries, reverse and random seeks. Compare actual values for every mapped channel. For a mismatch retain the first failing timestamp, property, expected and observed values locally.
 
+## Verify scheduled clips
+
+Validate external runtime JSON offline with the matching compiler before playback. `expandRuntime` reconstructs the paired sampling and writer plans from decoded columns and rejects mismatches. Rebuild stale assets from source. Never edit a cached clip in place.
+
+For clips with window plans, probe immediately before, at and after 256 ms boundaries. Include a jump over several windows, a reverse seek, a loop wrap and a seek to the exact duration. Compare every channel against an independent baseline in the same precision mode. For `skipStatic`, compare resulting target state with `always` and record writer counts separately. Test late binding, invalidation during a hold and retry after a writer error.
+
 ## Check playback independently
 
 Drive the original and candidate with identical elapsed milliseconds. Derive reference duration and easing independently. Assert known poses at key times and verify activity on both sides where motion is expected. Test the real play control across two cycles, pause, seek, replay, teardown and event counts. Frozen or blank pairs can match pixel for pixel.

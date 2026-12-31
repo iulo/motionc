@@ -1,3 +1,4 @@
+import { buildWindows } from "@motionc/runtime/windows";
 import { activity } from "./activity.js";
 import { markerMap } from "./marker-map.js";
 import { z } from "zod";
@@ -91,7 +92,12 @@ function finish(timeline: IR, balanced: boolean) {
   const encoded = encode(timeline, balanced);
   const ranges = activity(timeline);
   if (ranges) encoded[9] = { ...encoded[9], a: ranges };
-  return compressClip(encoded);
+  const clip = compressClip(encoded);
+  const windows = buildWindows(encoded);
+  if (!windows) return clip;
+  const scheduled = clip.slice() as RuntimeClip;
+  scheduled[9] = { ...clip[9], ...windows };
+  return scheduled;
 }
 
 // The gzip wrapper is fixed length. Pin a portable DEFLATE implementation
@@ -208,6 +214,8 @@ const schema = z.tuple([
         .min(1)
         .optional(),
       m: markerMap.optional(),
+      p: z.array(z.string().min(1)).optional(),
+      w: z.array(z.string()).optional(),
       a: z.array(z.array(z.number().nonnegative()).nullable()).optional(),
     })
     .refine((meta) => !!(meta.e || meta.m || meta.a))
@@ -262,6 +270,29 @@ export function expandRuntime(input: unknown): IR {
     JSON.stringify(activity(ir)) !== JSON.stringify(metadata.a)
   )
     throw Error("activity ranges do not match tracks");
+  if (metadata?.p || metadata?.w) {
+    // Use this wire layout (including its column order), not a re-encoding.
+    const expected =
+      metadata.a &&
+      buildWindows([
+        "mc",
+        d,
+        flags,
+        rows,
+        refs,
+        times,
+        values,
+        easings,
+        curves,
+        { a: metadata.a },
+      ]);
+    if (
+      !expected ||
+      JSON.stringify(expected.p) !== JSON.stringify(metadata.p) ||
+      JSON.stringify(expected.w) !== JSON.stringify(metadata.w)
+    )
+      throw Error("window plan does not match tracks");
+  }
   return ir;
 }
 

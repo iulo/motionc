@@ -3,6 +3,8 @@ import {
   createColumnSampler,
   decodeClip,
   LOOP,
+  WINDOW_MS,
+  WINDOW_BASE,
   readPose,
   type MotionWriter,
   type RuntimeClip,
@@ -55,6 +57,10 @@ export function bindingSet<T, F>(
   const activity = decodeClip(clip)[9]?.a,
     loop = !!(clip[2] & LOOP),
     duration = clip[1];
+  const windows = clip[9]?.w;
+  let dirty = false;
+  // An always writer on a scheduled layer needs the full ordered scan.
+  let always = 0;
   let last = NaN,
     previousMs = NaN;
   // Each successful write commits the pose until the next possible change.
@@ -67,6 +73,13 @@ export function bindingSet<T, F>(
     slot.wake = i === ranges.length ? Infinity : t < ranges[i] ? ranges[i] : 0;
   }
   const slots: (Slot | undefined)[] = new Array(clip[3].length);
+  function replace(i: number, next?: Slot) {
+    if (windows && activity?.[i]) {
+      if (slots[i] && !slots[i]!.ranges) always--;
+      if (next && !next.ranges) always++;
+    }
+    slots[i] = next;
+  }
   let frame: F | undefined;
   let busy = false,
     disposed = false;
@@ -98,7 +111,7 @@ export function bindingSet<T, F>(
       if (disposed) return () => {};
       const previous = slots[i];
       // The first write may itself invalidate, unbind or dispose this target.
-      slots[i] = slot;
+      replace(i, slot);
       try {
         if (Number.isFinite(last)) {
           // A late writer may need a column nobody sampled while asleep.
@@ -108,7 +121,8 @@ export function bindingSet<T, F>(
         }
       } catch (error) {
         if (slots[i] === slot) {
-          slots[i] = previous;
+          replace(i, previous);
+          dirty = true;
           if (previous) previous.wake = 0;
         }
         throw error;
@@ -117,11 +131,12 @@ export function bindingSet<T, F>(
       busy = false;
     }
     return () => {
-      if (slots[i]?.token === token) slots[i] = undefined;
+      if (slots[i]?.token === token) replace(i);
     };
   }
   function invalidate(key?: string) {
     if (disposed) return;
+    dirty = true;
     if (key === undefined) {
       for (const slot of slots) if (slot) slot.wake = 0;
     } else {
@@ -140,10 +155,47 @@ export function bindingSet<T, F>(
         !(t >= last) ||
         ms < previousMs ||
         (loop && ms - previousMs >= duration);
+      const scheduled =
+        windows &&
+        !always &&
+        !dirty &&
+        !reset &&
+        Math.floor(t / WINDOW_MS) === Math.floor(last / WINDOW_MS);
+      dirty = false;
       last = NaN;
       frame = undefined;
+      let from = 0;
+      if (scheduled) {
+        const row = windows[Math.floor(t / WINDOW_MS)];
+        let index = 0;
+        for (let j = 0; j < row.length; j++) {
+          const code = row.charCodeAt(j) - WINDOW_BASE;
+          index += code >> 1;
+          const slot = slots[index];
+          if (!slot) continue;
+          // Bit zero means the whole window is active.
+          if (!(code & 1) && slot.ranges) {
+            if (t < slot.wake) continue;
+            schedule(slot, t, false);
+          }
+          const write = slot.write;
+          frame ??= sample(ms);
+          write(frame);
+          // A writer can invalidate a later, omitted layer. Resume just
+          // after this writer, keeping one sample and the original order.
+          if (dirty) {
+            from = index + 1;
+            break;
+          }
+        }
+        if (!dirty) {
+          last = t;
+          previousMs = ms;
+          return;
+        }
+      }
       // Defer the shared sample until the first writer actually needs it.
-      for (let i = 0; i < slots.length; i++) {
+      for (let i = from; i < slots.length; i++) {
         const slot = slots[i];
         if (!slot) continue;
         if (slot.ranges) {
@@ -161,7 +213,7 @@ export function bindingSet<T, F>(
     }
   }
   function unbind(key: string) {
-    if (!disposed) slots[index(key)] = undefined;
+    if (!disposed) replace(index(key));
   }
   function dispose() {
     disposed = true;
